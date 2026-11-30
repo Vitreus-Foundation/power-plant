@@ -2239,14 +2239,9 @@ pub type SignedPayload = generic::SignedPayload<RuntimeCall, SignedExtra>;
 
 /// All migrations that will run on the next runtime upgrade.
 ///
-/// This contains the combined migrations of the last 10 releases. It allows to skip runtime
-/// upgrades in case governance decides to do so. THE ORDER IS IMPORTANT.
+/// A release's migrations stay here until every network has run them. THE ORDER IS IMPORTANT.
 #[rustfmt::skip]
 pub type Migrations = (
-    migrations::V0213,
-    migrations::V0214,
-    migrations::V0215,
-    migrations::V0216,
     migrations::Unreleased,
     migrations::Permanent,
 );

@@ -28,7 +28,6 @@ sp-session = { workspace = true }
 sp-runtime = { workspace = true }
 sp-staking = { workspace = true }
 sp-std = { workspace = true }
-log = { workspace = true }
 
 frame-benchmarking = { workspace = true, optional = true }
 
@@ -66,7 +65,6 @@ std = [
     "frame-benchmarking/std",
     "frame-support/std",
     "frame-system/std",
-    "log/std",
     "pallet-assets/std",
     "pallet-authorship/std",
     "pallet-balances/std",
