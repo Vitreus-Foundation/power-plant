@@ -7,8 +7,6 @@
 mod converter;
 pub use converter::{AssetConverter, FixedPathAssetConverter};
 
-pub mod migration;
-
 #[cfg(test)]
 mod tests;
 
