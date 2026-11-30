@@ -12,12 +12,12 @@ path = "src/bin/prepare-worker.rs"
 
 [package]
 name = "vitreus-power-plant-node"
-description = "A fresh FRAME-based Substrate node, ready for hacking."
+description = "Vitreus relay-chain client node"
 version = { workspace = true }
 authors = { workspace = true }
 edition = { workspace = true }
 repository = { workspace = true }
-license = "Unlicense"
+license = "GPL-3.0-only"
 publish = false
 default-run = "vitreus-power-plant-node"
 
@@ -82,7 +82,7 @@ resolver = "3"
 [workspace.package]
 authors = ["Vitreus Foundation"]
 edition = "2021"
-repository = "https://bitbucket.org/vitreus/vitreus-power-plant"
+repository = "https://github.com/Vitreus-Foundation/power-plant"
 # The node's version, which only the node crates inherit. A PR that bumps it releases the node
 # on merge, see RELEASE.md.
 version = "1.1.1"
