@@ -1287,7 +1287,10 @@ mod governance {
     use super::*;
     use frame_support::{
         assert_noop, assert_ok,
-        traits::{CrateVersion, Currency, PalletInfoAccess, ReservableCurrency, StorePreimage},
+        traits::{
+            CrateVersion, Currency, LockIdentifier, PalletInfoAccess, ReservableCurrency,
+            StorePreimage,
+        },
     };
     use pallet_democracy::{AccountVote, Conviction, Vote, VoteThreshold};
 
@@ -1310,22 +1313,31 @@ mod governance {
         <Balances as Currency<_>>::total_balance(&voter)
     }
 
+    /// Starts a referendum on a remark and returns its index.
+    fn start_referendum() -> pallet_democracy::ReferendumIndex {
+        let proposal =
+            Preimage::bound(RuntimeCall::System(frame_system::Call::remark { remark: vec![] }))
+                .unwrap();
+        Democracy::internal_start_referendum(proposal, VoteThreshold::SuperMajorityApprove, 0)
+    }
+
+    fn aye(balance: Balance) -> AccountVote<Balance> {
+        AccountVote::Standard { vote: Vote { aye: true, conviction: Conviction::None }, balance }
+    }
+
+    /// The amount of `voter()`'s lock with `id`.
+    fn voter_lock(id: LockIdentifier) -> Option<Balance> {
+        Balances::locks(&voter())
+            .into_iter()
+            .find(|lock| lock.id == id)
+            .map(|lock| lock.amount)
+    }
+
     #[test]
     fn democracy_vote_limit_is_total_balance() {
         new_test_ext().execute_with(|| {
             let total = fund_voter();
-            let proposal =
-                Preimage::bound(RuntimeCall::System(frame_system::Call::remark { remark: vec![] }))
-                    .unwrap();
-            let index = Democracy::internal_start_referendum(
-                proposal,
-                VoteThreshold::SuperMajorityApprove,
-                0,
-            );
-            let aye = |balance| AccountVote::Standard {
-                vote: Vote { aye: true, conviction: Conviction::None },
-                balance,
-            };
+            let index = start_referendum();
 
             assert_noop!(
                 Democracy::vote(RuntimeOrigin::signed(voter()), index, aye(total + 1)),
@@ -1333,8 +1345,7 @@ mod governance {
             );
             assert_ok!(Democracy::vote(RuntimeOrigin::signed(voter()), index, aye(total)));
 
-            let lock = Balances::locks(&voter()).into_iter().find(|lock| lock.id == *b"democrac");
-            assert_eq!(lock.map(|lock| lock.amount), Some(total));
+            assert_eq!(voter_lock(*b"democrac"), Some(total));
         });
     }
 
@@ -1349,8 +1360,45 @@ mod governance {
 
             assert_eq!(pallet_elections_phragmen::Voting::<Runtime>::get(voter()).stake, total);
             let lock_id = <Runtime as pallet_elections_phragmen::Config>::PalletId::get();
-            let lock = Balances::locks(&voter()).into_iter().find(|lock| lock.id == lock_id);
-            assert_eq!(lock.map(|lock| lock.amount), Some(total));
+            assert_eq!(voter_lock(lock_id), Some(total));
+        });
+    }
+
+    #[test]
+    fn vote_lock_does_not_block_council_bonds() {
+        new_test_ext().execute_with(|| {
+            System::set_block_number(1);
+            let total = fund_voter();
+            assert_ok!(Elections::submit_candidacy(RuntimeOrigin::signed(alith()), 0));
+            assert_ok!(Democracy::vote(
+                RuntimeOrigin::signed(voter()),
+                start_referendum(),
+                aye(total)
+            ));
+            let reserved = Balances::reserved_balance(voter());
+
+            // The democracy vote locks more than the free balance, and both bonds still come out
+            // of it.
+            assert_ok!(Elections::submit_candidacy(RuntimeOrigin::signed(voter()), 1));
+            assert_ok!(Elections::vote(RuntimeOrigin::signed(voter()), vec![alith()], total));
+
+            let bond = <Runtime as pallet_elections_phragmen::Config>::CandidacyBond::get();
+            let deposit = <Runtime as pallet_elections_phragmen::Config>::VotingBondBase::get()
+                + <Runtime as pallet_elections_phragmen::Config>::VotingBondFactor::get();
+            assert!(
+                pallet_elections_phragmen::Candidates::<Runtime>::get().contains(&(voter(), bond))
+            );
+            let voting = pallet_elections_phragmen::Voting::<Runtime>::get(voter());
+            assert_eq!((voting.stake, voting.deposit), (total, deposit));
+            assert_eq!(Balances::reserved_balance(voter()), reserved + bond + deposit);
+            for amount in [bond, deposit] {
+                System::assert_has_event(
+                    pallet_balances::Event::Reserved { who: voter(), amount }.into(),
+                );
+            }
+            let lock_id = <Runtime as pallet_elections_phragmen::Config>::PalletId::get();
+            assert_eq!(voter_lock(*b"democrac"), Some(total));
+            assert_eq!(voter_lock(lock_id), Some(total));
         });
     }
 
