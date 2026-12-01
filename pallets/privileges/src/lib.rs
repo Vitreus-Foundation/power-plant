@@ -108,8 +108,6 @@ mod tests;
 
 mod contribution_info;
 
-pub mod migration;
-
 pub mod weights;
 
 const INCREASE_VIP_POINTS_CONSTANT: u64 = 50;
