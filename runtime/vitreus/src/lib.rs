@@ -4,6 +4,8 @@
 #![allow(clippy::identity_op, clippy::new_without_default, clippy::or_fun_call)]
 // #![cfg_attr(feature = "runtime-benchmarks", deny(unused_crate_dependencies))]
 
+extern crate alloc;
+
 // Make the WASM binary available.
 #[cfg(feature = "std")]
 include!(concat!(env!("OUT_DIR"), "/", env!("VITREUS_WASM_BINARY_FILE")));
@@ -14,28 +16,26 @@ use frame_support::{
 };
 use polkadot_primitives::{
     runtime_api, slashing, ApprovalVotingParams, CandidateCommitments, CandidateEvent,
-    CandidateHash, CommittedCandidateReceipt, CoreIndex, CoreState, DisputeState, ExecutorParams,
-    GroupRotationInfo, Id as ParaId, InboundDownwardMessage, InboundHrmpMessage, NodeFeatures,
-    OccupiedCoreAssumption, PersistedValidationData, PvfCheckStatement, ScrapedOnChainVotes,
-    SessionInfo, ValidationCode, ValidationCodeHash, ValidatorId, ValidatorIndex,
-    ValidatorSignature, PARACHAIN_KEY_TYPE_ID,
+    CandidateHash, CommittedCandidateReceiptV2 as CommittedCandidateReceipt, CoreIndex, CoreState,
+    DisputeState, ExecutorParams, GroupRotationInfo, Id as ParaId, InboundDownwardMessage,
+    InboundHrmpMessage, NodeFeatures, OccupiedCoreAssumption, PersistedValidationData,
+    PvfCheckStatement, ScrapedOnChainVotes, SessionInfo, ValidationCode, ValidationCodeHash,
+    ValidatorId, ValidatorIndex, ValidatorSignature, PARACHAIN_KEY_TYPE_ID,
 };
 
 use polkadot_runtime_common::{auctions, paras_registrar, paras_sudo_wrapper, prod_or_fast, slots};
 
 use polkadot_runtime_parachains::{
-    assigner_coretime as parachains_assigner_coretime,
-    assigner_on_demand as parachains_assigner_on_demand, configuration as parachains_configuration,
+    assigner_coretime as parachains_assigner_coretime, configuration as parachains_configuration,
     configuration::ActiveConfigHrmpChannelSizeAndCapacityRatio,
     coretime, disputes as parachains_disputes,
     disputes::slashing as parachains_slashing,
     dmp as parachains_dmp, hrmp as parachains_hrmp, inclusion as parachains_inclusion,
     inclusion::{AggregateMessageOrigin, UmpQueueId},
-    initializer as parachains_initializer, origin as parachains_origin, paras as parachains_paras,
+    initializer as parachains_initializer, on_demand as parachains_assigner_on_demand,
+    origin as parachains_origin, paras as parachains_paras,
     paras_inherent as parachains_paras_inherent,
-    runtime_api_impl::{
-        v10 as parachains_runtime_api_impl, vstaging as vstaging_parachains_runtime_api_impl,
-    },
+    runtime_api_impl::v13 as parachains_runtime_api_impl,
     scheduler as parachains_scheduler, session_info as parachains_session_info,
     shared as parachains_shared,
 };
@@ -52,7 +52,7 @@ use frame_support::traits::{
     Currency, EitherOfDiverse, Equals, ExistenceRequirement, Imbalance, ProcessMessage,
     ProcessMessageError, SignedImbalance, WithdrawReasons,
 };
-use parity_scale_codec::{Compact, Decode, Encode, MaxEncodedLen};
+use parity_scale_codec::{Compact, Decode, DecodeWithMemTracking, Encode, MaxEncodedLen};
 use sp_api::impl_runtime_apis;
 use sp_core::{
     crypto::{ByteArray, KeyTypeId},
@@ -60,13 +60,12 @@ use sp_core::{
 };
 use sp_runtime::traits::{AccountIdConversion, Convert, ConvertInto, Keccak256, One, Zero};
 use sp_runtime::{
-    create_runtime_str,
     curve::PiecewiseLinear,
     generic, impl_opaque_keys,
     traits::{
-        BlakeTwo256, Block as BlockT, DispatchInfoOf, Dispatchable, Extrinsic, Get,
+        BlakeTwo256, Block as BlockT, DispatchInfoOf, Dispatchable, ExtrinsicCall, Get,
         IdentifyAccount, IdentityLookup, NumberFor, OpaqueKeys, PostDispatchInfoOf,
-        SaturatedConversion, UniqueSaturatedInto, Verify,
+        UniqueSaturatedInto, Verify,
     },
     transaction_validity::{
         TransactionPriority, TransactionSource, TransactionValidity, TransactionValidityError,
@@ -94,7 +93,7 @@ use frame_support::{
     traits::{
         fungible::ItemOf,
         fungibles::{Balanced, Credit},
-        AsEnsureOriginWithArg, ConstU128, ConstU32, ConstU64, ConstU8, ExtrinsicCall, FindAuthor,
+        AsEnsureOriginWithArg, ConstU128, ConstU32, ConstU64, ConstU8, ConstUint, FindAuthor,
         Hooks, KeyOwnerProofSystem,
     },
     weights::{
@@ -174,14 +173,14 @@ macro_rules! decl_runtime_version {
         #[cfg(feature = "mainnet-runtime")]
         #[sp_version::runtime_version]
         pub const VERSION: RuntimeVersion = RuntimeVersion {
-            spec_name: create_runtime_str!("vitreus-power-plant"),
+            spec_name: sp_runtime::Cow::Borrowed("vitreus-power-plant"),
             $($fields)*
         };
 
         #[cfg(feature = "testnet-runtime")]
         #[sp_version::runtime_version]
         pub const VERSION: RuntimeVersion = RuntimeVersion {
-            spec_name: create_runtime_str!("vitreus-power-plant-testnet"),
+            spec_name: sp_runtime::Cow::Borrowed("vitreus-power-plant-testnet"),
             $($fields)*
         };
     };
@@ -226,10 +225,12 @@ pub type AssetId = u128;
 #[cfg(feature = "runtime-benchmarks")]
 pub struct AssetsBenchmarkHelper;
 #[cfg(feature = "runtime-benchmarks")]
-impl pallet_assets::BenchmarkHelper<Compact<AssetId>> for AssetsBenchmarkHelper {
+impl pallet_assets::BenchmarkHelper<Compact<AssetId>, ()> for AssetsBenchmarkHelper {
     fn create_asset_id_parameter(id: u32) -> Compact<AssetId> {
         Compact(id.into())
     }
+
+    fn create_reserve_id_parameter(_id: u32) {}
 }
 
 /// Origin for council voting
@@ -276,13 +277,13 @@ pub const BABE_GENESIS_EPOCH_CONFIG: sp_consensus_babe::BabeEpochConfiguration =
 
 // Each network gets its own `spec_name`, see `decl_runtime_version!` above.
 decl_runtime_version! {
-    impl_name: create_runtime_str!("vitreus-power-plant"),
+    impl_name: sp_runtime::Cow::Borrowed("vitreus-power-plant"),
     authoring_version: 1,
     spec_version: 216,
     impl_version: 0,
     apis: RUNTIME_API_VERSIONS,
     transaction_version: 4,
-    state_version: 1,
+    system_version: 1,
 }
 
 // Time measurmement primitive
@@ -513,6 +514,7 @@ impl pallet_balances::Config for Runtime {
     type MaxLocks = MaxLocks;
     type MaxReserves = MaxReserves;
     type MaxFreezes = MaxFreezes;
+    type DoneSlashHandler = ();
 }
 
 parameter_types! {
@@ -543,9 +545,11 @@ impl pallet_assets::Config for Runtime {
     type ApprovalDeposit = ApprovalDeposit;
     type StringLimit = AssetsStringLimit;
     type Freezer = AssetsFreezer;
+    type Holder = ();
     type Extra = ();
     type CallbackHandle = ();
     type WeightInfo = pallet_assets::weights::SubstrateWeight<Runtime>;
+    type ReserveData = ();
     #[cfg(feature = "runtime-benchmarks")]
     type BenchmarkHelper = AssetsBenchmarkHelper;
 }
@@ -583,9 +587,16 @@ impl pallet_session::Config for Runtime {
     type SessionHandler = <opaque::SessionKeys as OpaqueKeys>::KeyTypeIdProviders;
     type Keys = opaque::SessionKeys;
     type WeightInfo = ();
+    // Energy generation disables validators itself, through `disable_index`, which bypasses
+    // this strategy. It takes effect only on `report_offence`, which nothing here calls, and
+    // matches energy generation's rule if something starts to.
+    type DisablingStrategy = pallet_session::disabling::UpToLimitDisablingStrategy;
+    type Currency = Balances;
+    type KeyDeposit = ();
 }
 
 impl pallet_session::historical::Config for Runtime {
+    type RuntimeEvent = RuntimeEvent;
     type FullIdentification = pallet_energy_generation::Exposure<AccountId, Balance>;
     type FullIdentificationOf = pallet_energy_generation::ExposureOf<Runtime>;
 }
@@ -611,60 +622,21 @@ parameter_types! {
     pub const MaxPeerInHeartbeats: u32 = 10_000;
 }
 
-impl<LocalCall> frame_system::offchain::CreateSignedTransaction<LocalCall> for Runtime
-where
-    RuntimeCall: From<LocalCall>,
-{
-    fn create_transaction<C: frame_system::offchain::AppCrypto<Self::Public, Self::Signature>>(
-        call: RuntimeCall,
-        public: <Signature as Verify>::Signer,
-        account: AccountId,
-        nonce: Index,
-    ) -> Option<(RuntimeCall, <UncheckedExtrinsic as Extrinsic>::SignaturePayload)> {
-        let tip = 0;
-        // take the biggest period possible.
-        let period =
-            BlockHashCount::get().checked_next_power_of_two().map(|c| c / 2).unwrap_or(2) as u64;
-        let current_block = System::block_number()
-            .saturated_into::<u64>()
-            // The `System::block_number` is initialized with `n+1`,
-            // so the actual block number is `n`.
-            .saturating_sub(1);
-        let era = generic::Era::mortal(period, current_block);
-        let extra = (
-            frame_system::CheckNonZeroSender::<Runtime>::new(),
-            frame_system::CheckSpecVersion::<Runtime>::new(),
-            frame_system::CheckTxVersion::<Runtime>::new(),
-            frame_system::CheckGenesis::<Runtime>::new(),
-            frame_system::CheckEra::<Runtime>::from(era),
-            frame_system::CheckNonce::<Runtime>::from(nonce),
-            frame_system::CheckWeight::<Runtime>::new(),
-            pallet_transaction_payment::ChargeTransactionPayment::<Runtime>::from(tip),
-            pallet_energy_fee::CheckEnergyFee::<Runtime>::new(),
-        );
-        let raw_payload = SignedPayload::new(call, extra)
-            .map_err(|e| {
-                log::warn!("Unable to create signed payload: {:?}", e);
-            })
-            .ok()?;
-        let signature = raw_payload.using_encoded(|payload| C::sign(payload, public))?;
-        // let address = AccountIdLookup::unlookup(account);
-        let (call, extra, _) = raw_payload.deconstruct();
-        Some((call, (account, signature, extra)))
-    }
-}
-
-impl frame_system::offchain::SigningTypes for Runtime {
-    type Public = <Signature as Verify>::Signer;
-    type Signature = Signature;
-}
-
-impl<C> frame_system::offchain::SendTransactionTypes<C> for Runtime
+impl<C> frame_system::offchain::CreateTransactionBase<C> for Runtime
 where
     RuntimeCall: From<C>,
 {
+    type RuntimeCall = RuntimeCall;
     type Extrinsic = UncheckedExtrinsic;
-    type OverarchingCall = RuntimeCall;
+}
+
+impl<C> frame_system::offchain::CreateBare<C> for Runtime
+where
+    RuntimeCall: From<C>,
+{
+    fn create_bare(call: RuntimeCall) -> UncheckedExtrinsic {
+        UncheckedExtrinsic::new_bare(call)
+    }
 }
 
 impl pallet_im_online::Config for Runtime {
@@ -711,6 +683,8 @@ impl pallet_mmr::Config for Runtime {
     type WeightInfo = ();
     type LeafData = pallet_beefy_mmr::Pallet<Runtime>;
     type BlockHashProvider = pallet_mmr::DefaultBlockHashProvider<Runtime>;
+    #[cfg(feature = "runtime-benchmarks")]
+    type BenchmarkHelper = parachains_paras::benchmarking::mmr_setup::MmrSetup<Runtime>;
 }
 
 pub struct ParasProvider;
@@ -734,6 +708,7 @@ impl pallet_beefy_mmr::Config for Runtime {
     type BeefyAuthorityToMerkleLeaf = pallet_beefy_mmr::BeefyEcdsaToEthereum;
     type LeafExtra = H256;
     type BeefyDataProvider = ParasProvider;
+    type WeightInfo = ();
 }
 
 parameter_types! {
@@ -885,6 +860,7 @@ pub type ItemId = u32;
 
 impl pallet_nfts::Config for Runtime {
     type RuntimeEvent = RuntimeEvent;
+    type BlockNumberProvider = System;
     type CollectionId = CollectionId;
     type ItemId = ItemId;
     type Currency = Balances;
@@ -999,6 +975,7 @@ impl pallet_transaction_payment::Config for Runtime {
     type LengthToFee = ConstantMultiplier<Balance, TransactionByteFee>;
     type FeeMultiplierUpdate = EnergyFee;
     type OperationalFeeMultiplier = ConstU8<5>;
+    type WeightInfo = pallet_transaction_payment::weights::SubstrateWeight<Runtime>;
 }
 
 impl pallet_asset_rate::Config for Runtime {
@@ -1031,9 +1008,11 @@ impl pallet_assets::Config<PoolAssetsInstance> for Runtime {
     type ApprovalDeposit = ApprovalDeposit;
     type StringLimit = AssetsStringLimit;
     type Freezer = ();
+    type Holder = ();
     type Extra = ();
     type CallbackHandle = ();
     type WeightInfo = pallet_assets::weights::SubstrateWeight<Runtime>;
+    type ReserveData = ();
     #[cfg(feature = "runtime-benchmarks")]
     type BenchmarkHelper = AssetsBenchmarkHelper;
 }
@@ -1275,7 +1254,9 @@ impl pallet_claiming::Config for Runtime {
     type WeightInfo = ();
 }
 
-#[derive(Decode, Encode, Clone, PartialEq, Eq, Debug, scale_info::TypeInfo)]
+#[derive(
+    Decode, DecodeWithMemTracking, Encode, Clone, PartialEq, Eq, Debug, scale_info::TypeInfo,
+)]
 pub struct KickstartClaimData {
     collection_id: u32,
     item_id: u32,
@@ -1406,19 +1387,16 @@ impl CustomFee<RuntimeCall, DispatchInfoOf<RuntimeCall>, Balance, GetConstantEne
             RuntimeCall::Utility(pallet_utility::Call::batch { calls })
             | RuntimeCall::Utility(pallet_utility::Call::batch_all { calls })
             | RuntimeCall::Utility(pallet_utility::Call::force_batch { calls }) => {
-                let resulting_fee = calls
-                    .iter()
-                    .map(|call| Self::dispatch_info_to_fee(call, None, None))
-                    .fold(Balance::zero(), |acc, call_fee| match call_fee {
-                        CallFee::Regular(fee) => acc.saturating_add(fee),
-                        CallFee::EVM(fee) => acc.saturating_add(fee),
-                    })
-                    .max(Self::custom_fee());
-                CallFee::Regular(resulting_fee)
+                fee_of_calls(calls)
+            },
+            // The fallback runs when the main call fails, so both are paid for.
+            RuntimeCall::Utility(pallet_utility::Call::if_else { main, fallback }) => {
+                fee_of_calls([main.as_ref(), fallback.as_ref()])
             },
             // The call inside runs from another origin, so the EVM fee of an EVM call inside is
             // charged to that origin's account, not to the signer.
             RuntimeCall::Utility(pallet_utility::Call::dispatch_as { call, .. })
+            | RuntimeCall::Utility(pallet_utility::Call::dispatch_as_fallible { call, .. })
             | RuntimeCall::Utility(pallet_utility::Call::as_derivative { call, .. }) => {
                 CallFee::Regular(
                     Self::dispatch_info_to_fee(call, None, calculated_fee).into_inner(),
@@ -1452,6 +1430,17 @@ impl CustomFee<RuntimeCall, DispatchInfoOf<RuntimeCall>, Balance, GetConstantEne
     }
 }
 
+/// What calls dispatched together pay: what each would pay on its own, and at least the custom
+/// fee.
+fn fee_of_calls<'a>(calls: impl IntoIterator<Item = &'a RuntimeCall>) -> CallFee<Balance> {
+    let fee = calls
+        .into_iter()
+        .map(|call| EnergyFee::dispatch_info_to_fee(call, None, None).into_inner())
+        .fold(Balance::zero(), Balance::saturating_add)
+        .max(EnergyFee::custom_fee());
+    CallFee::Regular(fee)
+}
+
 parameter_types! {
     // One storage item; key size 20, value size 16.
     pub const ProxyDepositBase: Balance = deposit(1, 36);
@@ -1475,6 +1464,7 @@ parameter_types! {
     PartialOrd,
     Encode,
     Decode,
+    DecodeWithMemTracking,
     RuntimeDebug,
     MaxEncodedLen,
     scale_info::TypeInfo,
@@ -1529,6 +1519,7 @@ impl pallet_proxy::Config for Runtime {
     type CallHasher = BlakeTwo256;
     type AnnouncementDepositBase = AnnouncementDepositBase;
     type AnnouncementDepositFactor = AnnouncementDepositFactor;
+    type BlockNumberProvider = System;
 }
 
 impl pallet_sudo::Config for Runtime {
@@ -1753,20 +1744,18 @@ impl<T: fungible::Inspect<AccountId>> fungible::Inspect<AccountId> for CurrencyA
     }
 }
 
-parameter_types! {
-    pub SuicideQuickClearLimit: u32 = 0;
-}
-
 impl pallet_evm::Config for Runtime {
+    type AccountProvider = pallet_evm::FrameSystemAccountProvider<Self>;
     type FeeCalculator = FixedFeeCalculator;
     type GasWeightMapping = pallet_evm::FixedGasWeightMapping<Self>;
     type WeightPerGas = WeightPerGas;
     type BlockHashMapping = pallet_ethereum::EthereumBlockHashMapping<Self>;
     type CallOrigin = EnsureAccountId20;
+    type CreateOriginFilter = ();
+    type CreateInnerOriginFilter = ();
     type WithdrawOrigin = EnsureAccountId20;
     type AddressMapping = IdentityAddressMapping;
     type Currency = CurrencyAdapter<EnergyAsset>;
-    type RuntimeEvent = RuntimeEvent;
     type PrecompilesType = VitreusPrecompiles<Self>;
     type PrecompilesValue = PrecompilesValue;
     type ChainId = EVMChainId;
@@ -1776,9 +1765,20 @@ impl pallet_evm::Config for Runtime {
     type OnCreate = ();
     type FindAuthor = FindAuthorTruncated<Babe>;
     type GasLimitPovSizeRatio = GasLimitPovSizeRatio;
-    type SuicideQuickClearLimit = SuicideQuickClearLimit;
+    // 0 turns off metering of storage growth: the gas of a transaction doesn't cover the storage
+    // it adds.
+    type GasLimitStorageGrowthRatio = ConstU64<0>;
     type Timestamp = Timestamp;
     type WeightInfo = pallet_evm::weights::SubstrateWeight<Runtime>;
+
+    // Cancun, not Frontier's default Osaka, whose calldata floor price (EIP-7623) changes gas
+    // estimates. Cancun's EIP-6780 lets SELFDESTRUCT remove only contracts created in the same
+    // transaction, and the runner clears a removed contract's storage in full, so the clearing
+    // stays within that transaction's gas.
+    fn config() -> &'static pallet_evm::EvmConfig {
+        static CONFIG: pallet_evm::EvmConfig = pallet_evm::EvmConfig::cancun();
+        &CONFIG
+    }
 }
 
 parameter_types! {
@@ -1786,8 +1786,7 @@ parameter_types! {
 }
 
 impl pallet_ethereum::Config for Runtime {
-    type RuntimeEvent = RuntimeEvent;
-    type StateRoot = pallet_ethereum::IntermediateStateRoot<Self>;
+    type StateRoot = pallet_ethereum::IntermediateStateRoot<Self::Version>;
     type PostLogContent = PostBlockAndTxnHashes;
     type ExtraDataLength = ConstU32<30>;
 }
@@ -1842,6 +1841,12 @@ impl parachains_paras::Config for Runtime {
     type OnNewHead = Registrar;
     type WeightInfo = weights::runtime_parachains_paras::WeightInfo<Runtime>;
     type AssignCoretime = CoretimeAssignmentProvider;
+    type Fungible = EnergyAsset;
+    // `remove_upgrade_cooldown` burns this much VNRG from its caller for each block of cooldown
+    // left, so 1000 gVolt for a day. The burn bypasses `OnEnergyBurn`: neither dynamic energy nor
+    // the energy broker counts it.
+    type CooldownRemovalMultiplier = ConstUint<{ 1000 * 1_000_000_000 / DAYS as u128 }>;
+    type AuthorizeCurrentCodeOrigin = EnsureRoot<AccountId>;
 }
 
 parameter_types! {
@@ -1965,7 +1970,6 @@ impl Get<InteriorLocation> for BrokerPot {
 impl coretime::Config for Runtime {
     type RuntimeOrigin = RuntimeOrigin;
     type RuntimeEvent = RuntimeEvent;
-    type Currency = Balances;
     type BrokerId = BrokerId;
     type BrokerPotLocation = BrokerPot;
     type WeightInfo = weights::runtime_parachains_coretime::WeightInfo<Runtime>;
@@ -2137,7 +2141,7 @@ construct_runtime!(
         ParaInclusion: parachains_inclusion::{Pallet, Call, Storage, Event<T>} = 63,
         ParaInherent: parachains_paras_inherent::{Pallet, Call, Storage, Inherent} = 64,
         ParaScheduler: parachains_scheduler::{Pallet, Storage} = 65,
-        Paras: parachains_paras::{Pallet, Call, Storage, Event, Config<T>, ValidateUnsigned} = 66,
+        Paras: parachains_paras::{Pallet, Call, Storage, Event<T>, Config<T>, ValidateUnsigned} = 66,
         Initializer: parachains_initializer::{Pallet, Call, Storage} = 67,
         Dmp: parachains_dmp::{Pallet, Storage} = 68,
         Hrmp: parachains_hrmp::{Pallet, Call, Storage, Event<T>, Config<T>} = 70,
@@ -2168,6 +2172,14 @@ construct_runtime!(
         Mmr: pallet_mmr = 201,
         MmrLeaf: pallet_beefy_mmr = 202,
 
+        // DEX and launchpad. The base pallet and the LP tokens come without their calls, so pools
+        // and LP tokens change only through `VitreusDex`.
+        #[cfg(feature = "testnet-runtime")]
+        DexPoolAssets: pallet_assets::<Instance2> exclude_parts { Call } = 207,
+        #[cfg(feature = "testnet-runtime")]
+        DexPoolAssetsFreezer: pallet_assets_freezer::<Instance2> = 208,
+        #[cfg(feature = "testnet-runtime")]
+        DexAssetConversion: pallet_asset_conversion exclude_parts { Call } = 209,
         #[cfg(feature = "testnet-runtime")]
         VitreusDex: pallet_vitreus_dex = 210,
         #[cfg(feature = "testnet-runtime")]
@@ -2187,7 +2199,7 @@ pub struct TransactionConverter;
 
 impl fp_rpc::ConvertTransaction<UncheckedExtrinsic> for TransactionConverter {
     fn convert_transaction(&self, transaction: pallet_ethereum::Transaction) -> UncheckedExtrinsic {
-        UncheckedExtrinsic::new_unsigned(
+        UncheckedExtrinsic::new_bare(
             pallet_ethereum::Call::<Runtime>::transact { transaction }.into(),
         )
     }
@@ -2198,7 +2210,7 @@ impl fp_rpc::ConvertTransaction<opaque::UncheckedExtrinsic> for TransactionConve
         &self,
         transaction: pallet_ethereum::Transaction,
     ) -> opaque::UncheckedExtrinsic {
-        let extrinsic = UncheckedExtrinsic::new_unsigned(
+        let extrinsic = UncheckedExtrinsic::new_bare(
             pallet_ethereum::Call::<Runtime>::transact { transaction }.into(),
         );
         let encoded = extrinsic.encode();
@@ -2217,8 +2229,10 @@ pub type Block = generic::Block<Header, UncheckedExtrinsic>;
 pub type SignedBlock = generic::SignedBlock<Block>;
 /// BlockId type as expected by this runtime.
 pub type BlockId = generic::BlockId<Block>;
-/// The SignedExtension to the basic transaction logic.
-pub type SignedExtra = (
+/// The extensions to the basic transaction logic.
+// `CheckEnergyFee` is still a `SignedExtension`, which the wrapper adapts.
+#[allow(deprecated)]
+pub type TxExtension = (
     frame_system::CheckNonZeroSender<Runtime>,
     frame_system::CheckSpecVersion<Runtime>,
     frame_system::CheckTxVersion<Runtime>,
@@ -2227,16 +2241,18 @@ pub type SignedExtra = (
     frame_system::CheckNonce<Runtime>,
     frame_system::CheckWeight<Runtime>,
     pallet_transaction_payment::ChargeTransactionPayment<Runtime>,
-    pallet_energy_fee::CheckEnergyFee<Runtime>,
+    sp_runtime::traits::transaction_extension::AsTransactionExtension<
+        pallet_energy_fee::CheckEnergyFee<Runtime>,
+    >,
 );
 /// Unchecked extrinsic type as expected by this runtime.
 pub type UncheckedExtrinsic =
-    fp_self_contained::UncheckedExtrinsic<Address, RuntimeCall, Signature, SignedExtra>;
+    fp_self_contained::UncheckedExtrinsic<Address, RuntimeCall, Signature, TxExtension>;
 /// Extrinsic type that has already been checked.
 pub type CheckedExtrinsic =
-    fp_self_contained::CheckedExtrinsic<AccountId, RuntimeCall, SignedExtra, H160>;
+    fp_self_contained::CheckedExtrinsic<AccountId, RuntimeCall, TxExtension, H160>;
 /// The payload being signed in transactions.
-pub type SignedPayload = generic::SignedPayload<RuntimeCall, SignedExtra>;
+pub type SignedPayload = generic::SignedPayload<RuntimeCall, TxExtension>;
 
 /// All migrations that will run on the next runtime upgrade.
 ///
@@ -2288,6 +2304,17 @@ impl fp_self_contained::SelfContainedCall for RuntimeCall {
     ) -> Option<TransactionValidity> {
         match self {
             RuntimeCall::Ethereum(call) => {
+                // The EVM runs Cancun, which has no EIP-7702, so the authorizations of such a
+                // transaction would be ignored.
+                if matches!(
+                    call,
+                    pallet_ethereum::Call::transact {
+                        transaction: pallet_ethereum::Transaction::EIP7702(_)
+                    }
+                ) {
+                    return Some(Err(InvalidTransaction::Call.into()));
+                }
+
                 let account_id =
                     <Runtime as pallet_evm::Config>::AddressMapping::into_account_id(*info);
 
@@ -2391,7 +2418,7 @@ impl_runtime_apis! {
             VERSION
         }
 
-        fn execute_block(block: Block) {
+        fn execute_block(block: <Block as BlockT>::LazyBlock) {
             Executive::execute_block(block)
         }
 
@@ -2426,18 +2453,19 @@ impl_runtime_apis! {
             XcmPallet::query_xcm_weight(message)
         }
 
-        fn query_delivery_fees(destination: VersionedLocation, message: VersionedXcm<()>) -> Result<VersionedAssets, XcmPaymentApiError> {
-            XcmPallet::query_delivery_fees(destination, message)
+        fn query_delivery_fees(destination: VersionedLocation, message: VersionedXcm<()>, asset_id: VersionedAssetId) -> Result<VersionedAssets, XcmPaymentApiError> {
+            type AssetExchanger = <xcm_config::XcmConfig as xcm_executor::Config>::AssetExchanger;
+            XcmPallet::query_delivery_fees::<AssetExchanger>(destination, message, asset_id)
         }
     }
 
     impl xcm_runtime_apis::dry_run::DryRunApi<Block, RuntimeCall, RuntimeEvent, OriginCaller> for Runtime {
-        fn dry_run_call(origin: OriginCaller, call: RuntimeCall) -> Result<CallDryRunEffects<RuntimeEvent>, XcmDryRunApiError> {
-            XcmPallet::dry_run_call::<Runtime, xcm_config::XcmRouter, OriginCaller, RuntimeCall>(origin, call)
+        fn dry_run_call(origin: OriginCaller, call: RuntimeCall, result_xcms_version: xcm::Version) -> Result<CallDryRunEffects<RuntimeEvent>, XcmDryRunApiError> {
+            XcmPallet::dry_run_call::<Runtime, xcm_config::XcmRouter, OriginCaller, RuntimeCall>(origin, call, result_xcms_version)
         }
 
         fn dry_run_xcm(origin_location: VersionedLocation, xcm: VersionedXcm<RuntimeCall>) -> Result<XcmDryRunEffects<RuntimeEvent>, XcmDryRunApiError> {
-            XcmPallet::dry_run_xcm::<Runtime, xcm_config::XcmRouter, RuntimeCall, xcm_config::XcmConfig>(origin_location, xcm)
+            XcmPallet::dry_run_xcm::<xcm_config::XcmRouter>(origin_location, xcm)
         }
     }
 
@@ -2481,7 +2509,7 @@ impl_runtime_apis! {
         }
 
         fn check_inherents(
-            block: Block,
+            block: <Block as BlockT>::LazyBlock,
             data: sp_inherents::InherentData,
         ) -> sp_inherents::CheckInherentsResult {
             data.check_extrinsics(&block)
@@ -2534,9 +2562,7 @@ impl_runtime_apis! {
         }
 
         fn storage_at(address: H160, index: U256) -> H256 {
-            let mut tmp = [0u8; 32];
-            index.to_big_endian(&mut tmp);
-            pallet_evm::AccountStorages::<Runtime>::get(address, H256::from_slice(&tmp[..]))
+            pallet_evm::AccountStorages::<Runtime>::get(address, H256::from(index.to_big_endian()))
         }
 
         fn call(
@@ -2550,6 +2576,7 @@ impl_runtime_apis! {
             nonce: Option<U256>,
             estimate: bool,
             access_list: Option<Vec<(H160, Vec<H256>)>>,
+            authorization_list: Option<ethereum::AuthorizationList>,
         ) -> Result<pallet_evm::CallInfo, sp_runtime::DispatchError> {
             let config = if estimate {
                 let mut config = <Runtime as pallet_evm::Config>::config().clone();
@@ -2582,6 +2609,9 @@ impl_runtime_apis! {
             if access_list.is_some() {
                 estimated_transaction_len += access_list.encoded_size();
             }
+            if authorization_list.is_some() {
+                estimated_transaction_len += authorization_list.encoded_size();
+            }
 
             let gas_limit = gas_limit.min(u64::MAX.into()).low_u64();
             let without_base_extrinsic_weight = true;
@@ -2607,6 +2637,7 @@ impl_runtime_apis! {
                 max_priority_fee_per_gas,
                 nonce,
                 access_list.unwrap_or_default(),
+                authorization_list.unwrap_or_default(),
                 is_transactional,
                 validate,
                 weight_limit,
@@ -2625,6 +2656,7 @@ impl_runtime_apis! {
             nonce: Option<U256>,
             estimate: bool,
             access_list: Option<Vec<(H160, Vec<H256>)>>,
+            authorization_list: Option<ethereum::AuthorizationList>,
         ) -> Result<pallet_evm::CreateInfo, sp_runtime::DispatchError> {
             let config = if estimate {
                 let mut config = <Runtime as pallet_evm::Config>::config().clone();
@@ -2656,6 +2688,9 @@ impl_runtime_apis! {
             if access_list.is_some() {
                 estimated_transaction_len += access_list.encoded_size();
             }
+            if authorization_list.is_some() {
+                estimated_transaction_len += authorization_list.encoded_size();
+            }
 
             let gas_limit = if gas_limit > U256::from(u64::MAX) {
                 u64::MAX
@@ -2684,6 +2719,7 @@ impl_runtime_apis! {
                 max_priority_fee_per_gas,
                 nonce,
                 access_list.unwrap_or_default(),
+                authorization_list.unwrap_or_default(),
                 is_transactional,
                 validate,
                 weight_limit,
@@ -2753,7 +2789,7 @@ impl_runtime_apis! {
 
     impl fp_rpc::ConvertTransactionRuntimeApi<Block> for Runtime {
         fn convert_transaction(transaction: EthereumTransaction) -> <Block as BlockT>::Extrinsic {
-            UncheckedExtrinsic::new_unsigned(
+            UncheckedExtrinsic::new_bare(
                 pallet_ethereum::Call::<Runtime>::transact { transaction }.into(),
             )
         }
@@ -3080,6 +3116,7 @@ impl_runtime_apis! {
                         max_priority_fee_per_gas,
                         nonce,
                         access_list: access_list_converted,
+                        authorization_list: Vec::new(),
                     })
                 },
                 None => {
@@ -3115,7 +3152,7 @@ impl_runtime_apis! {
             Vec<frame_benchmarking::BenchmarkList>,
             Vec<frame_support::traits::StorageInfo>,
         ) {
-            use frame_benchmarking::{Benchmarking, BenchmarkList};
+            use frame_benchmarking::BenchmarkList;
             use frame_support::traits::StorageInfoTrait;
             use frame_system_benchmarking::Pallet as SystemBench;
 
@@ -3128,8 +3165,8 @@ impl_runtime_apis! {
 
         fn dispatch_benchmark(
             config: frame_benchmarking::BenchmarkConfig
-        ) -> Result<Vec<frame_benchmarking::BenchmarkBatch>, sp_runtime::RuntimeString> {
-            use frame_benchmarking::{Benchmarking, BenchmarkBatch};
+        ) -> Result<Vec<frame_benchmarking::BenchmarkBatch>, alloc::string::String> {
+            use frame_benchmarking::BenchmarkBatch;
             use frame_support::traits::{TrackedStorageKey, WhitelistedStorageKeys};
             use frame_system_benchmarking::Pallet as SystemBench;
 
@@ -3313,7 +3350,7 @@ impl_runtime_apis! {
         }
 
         fn unapplied_slashes(
-        ) -> Vec<(SessionIndex, CandidateHash, slashing::PendingSlashes)> {
+        ) -> Vec<(SessionIndex, CandidateHash, slashing::LegacyPendingSlashes)> {
             parachains_runtime_api_impl::unapplied_slashes::<Runtime>()
         }
 
@@ -3342,10 +3379,12 @@ impl_runtime_apis! {
         }
 
         fn para_backing_state(para_id: ParaId) -> Option<polkadot_primitives::async_backing::BackingState> {
+            #[allow(deprecated)]
             parachains_runtime_api_impl::backing_state::<Runtime>(para_id)
         }
 
         fn async_backing_params() -> polkadot_primitives::AsyncBackingParams {
+            #[allow(deprecated)]
             parachains_runtime_api_impl::async_backing_params::<Runtime>()
         }
 
@@ -3362,11 +3401,11 @@ impl_runtime_apis! {
         }
 
         fn claim_queue() -> BTreeMap<CoreIndex, VecDeque<ParaId>> {
-            vstaging_parachains_runtime_api_impl::claim_queue::<Runtime>()
+            parachains_runtime_api_impl::claim_queue::<Runtime>()
         }
 
         fn candidates_pending_availability(para_id: ParaId) -> Vec<CommittedCandidateReceipt<Hash>> {
-            vstaging_parachains_runtime_api_impl::candidates_pending_availability::<Runtime>(para_id)
+            parachains_runtime_api_impl::candidates_pending_availability::<Runtime>(para_id)
         }
     }
 
@@ -3376,7 +3415,7 @@ impl_runtime_apis! {
         }
     }
 
-    #[api_version(4)]
+    #[api_version(6)]
     impl sp_consensus_beefy::BeefyApi<Block, BeefyId> for Runtime {
         fn beefy_genesis() -> Option<BlockNumber> {
             pallet_beefy::GenesisBlock::<Runtime>::get()
@@ -3402,6 +3441,31 @@ impl_runtime_apis! {
             )
         }
 
+        fn submit_report_fork_voting_unsigned_extrinsic(
+            equivocation_proof:
+                sp_consensus_beefy::ForkVotingProof<
+                    <Block as BlockT>::Header,
+                    BeefyId,
+                    sp_runtime::OpaqueValue
+                >,
+            key_owner_proof: sp_consensus_beefy::OpaqueKeyOwnershipProof,
+        ) -> Option<()> {
+            Beefy::submit_unsigned_fork_voting_report(
+                equivocation_proof.try_into()?,
+                key_owner_proof.decode()?,
+            )
+        }
+
+        fn submit_report_future_block_voting_unsigned_extrinsic(
+            equivocation_proof: sp_consensus_beefy::FutureBlockVotingProof<BlockNumber, BeefyId>,
+            key_owner_proof: sp_consensus_beefy::OpaqueKeyOwnershipProof,
+        ) -> Option<()> {
+            Beefy::submit_unsigned_future_block_voting_report(
+                equivocation_proof,
+                key_owner_proof.decode()?,
+            )
+        }
+
         fn generate_key_ownership_proof(
             _set_id: sp_consensus_beefy::ValidatorSetId,
             authority_id: BeefyId,
@@ -3414,14 +3478,14 @@ impl_runtime_apis! {
         }
     }
 
-    #[api_version(2)]
+    #[api_version(3)]
     impl sp_mmr_primitives::MmrApi<Block, Hash, BlockNumber> for Runtime {
         fn mmr_root() -> Result<Hash, sp_mmr_primitives::Error> {
             Ok(Mmr::mmr_root())
         }
 
         fn mmr_leaf_count() -> Result<sp_mmr_primitives::LeafIndex, sp_mmr_primitives::Error> {
-            Ok(Mmr::mmr_leaves())
+            Ok(pallet_mmr::NumberOfLeaves::<Runtime>::get())
         }
 
         fn generate_proof(
@@ -3439,6 +3503,13 @@ impl_runtime_apis! {
                     )
                 },
             )
+        }
+
+        fn generate_ancestry_proof(
+            prev_block_number: BlockNumber,
+            best_known_block_number: Option<BlockNumber>,
+        ) -> Result<sp_mmr_primitives::AncestryProof<Hash>, sp_mmr_primitives::Error> {
+            Mmr::generate_ancestry_proof(prev_block_number, best_known_block_number)
         }
 
         fn verify_proof(leaves: Vec<sp_mmr_primitives::EncodableOpaqueLeaf>, proof: sp_mmr_primitives::LeafProof<Hash>)
@@ -3470,7 +3541,7 @@ impl_runtime_apis! {
         }
 
         fn execute_block(
-            block: Block,
+            block: <Block as BlockT>::LazyBlock,
             state_root_check: bool,
             signature_check: bool,
             select: frame_try_runtime::TryStateSelect,

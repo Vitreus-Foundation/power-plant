@@ -15,7 +15,10 @@ fn alith() -> AccountId {
 fn new_test_ext() -> sp_io::TestExternalities {
     sp_io::TestExternalities::new(
         RuntimeGenesisConfig {
-            balances: BalancesConfig { balances: vec![(alith(), 1_000_000 * vtrs::UNITS)] },
+            balances: BalancesConfig {
+                balances: vec![(alith(), 1_000_000 * vtrs::UNITS)],
+                ..Default::default()
+            },
             assets: AssetsConfig {
                 assets: vec![
                     (VNRG::get(), alith(), false, 1),
@@ -97,7 +100,10 @@ fn configured_base_extrinsic_weight_is_evm_compatible() {
 
 mod energy_fee {
     use super::*;
-    use ethereum::{LegacyTransaction, TransactionAction, TransactionSignature, TransactionV2};
+    use ethereum::{
+        eip2930, legacy::TransactionSignature, AuthorizationListItem, EIP1559Transaction,
+        EIP7702Transaction, LegacyTransaction, TransactionAction, TransactionV3,
+    };
     use fp_self_contained::SelfContainedCall;
     use frame_support::{dispatch::PostDispatchInfo, traits::Hooks};
     use pallet_evm::OnChargeEVMTransaction;
@@ -175,7 +181,7 @@ mod energy_fee {
                 "the EVM fee must be quotable in VTRS",
             );
 
-            let sample_tx = TransactionV2::Legacy(LegacyTransaction {
+            let sample_tx = TransactionV3::Legacy(LegacyTransaction {
                 nonce: Default::default(),
                 gas_price: 1.into(),
                 gas_limit: 100_000.into(),
@@ -222,6 +228,62 @@ mod energy_fee {
             assert_eq!(
                 runtime_call.validate_self_contained(&alith_h160, &dispatch_info, len),
                 Some(Err(InvalidTransaction::Payment.into()))
+            );
+        })
+    }
+
+    #[test]
+    fn eip7702_transaction_is_invalid() {
+        new_test_ext().execute_with(|| {
+            let chain_id = <Runtime as pallet_evm::Config>::ChainId::get();
+            let r = H256::from_low_u64_be(2);
+            let eip1559 = EIP1559Transaction {
+                chain_id,
+                nonce: Default::default(),
+                max_priority_fee_per_gas: Default::default(),
+                max_fee_per_gas: 1.into(),
+                gas_limit: 100_000.into(),
+                action: TransactionAction::Call(Default::default()),
+                value: Default::default(),
+                input: Default::default(),
+                access_list: Default::default(),
+                signature: eip2930::TransactionSignature::new(false, r, r).unwrap(),
+            };
+            // The same transaction with an authorization, so that only its type tells them apart.
+            let eip7702 = EIP7702Transaction {
+                chain_id,
+                nonce: eip1559.nonce,
+                max_priority_fee_per_gas: eip1559.max_priority_fee_per_gas,
+                max_fee_per_gas: eip1559.max_fee_per_gas,
+                gas_limit: eip1559.gas_limit,
+                destination: eip1559.action,
+                value: eip1559.value,
+                data: eip1559.input.clone(),
+                access_list: eip1559.access_list.clone(),
+                authorization_list: vec![AuthorizationListItem {
+                    chain_id,
+                    address: H160::repeat_byte(1),
+                    nonce: Default::default(),
+                    signature: eip2930::MalleableTransactionSignature {
+                        odd_y_parity: false,
+                        r,
+                        s: r,
+                    },
+                }],
+                signature: eip1559.signature.clone(),
+            };
+            let validate = |transaction| {
+                let call = RuntimeCall::Ethereum(pallet_ethereum::Call::new_call_variant_transact(
+                    transaction,
+                ));
+                let dispatch_info = call.get_dispatch_info();
+                call.validate_self_contained(&H160::from(alith().0), &dispatch_info, 0)
+            };
+
+            assert!(matches!(validate(TransactionV3::EIP1559(eip1559)), Some(Ok(..))));
+            assert_eq!(
+                validate(TransactionV3::EIP7702(eip7702)),
+                Some(Err(InvalidTransaction::Call.into()))
             );
         })
     }
@@ -353,6 +415,7 @@ mod energy_fee {
                 max_priority_fee_per_gas: None,
                 nonce: None,
                 access_list: vec![],
+                authorization_list: vec![],
             });
 
             assert_eq!(fee_of(&transfer), CallFee::Regular(flat));
@@ -381,8 +444,30 @@ mod energy_fee {
             );
             assert_eq!(fee_of(&batch(vec![])), CallFee::Regular(flat));
 
+            // `if_else` dispatches its fallback when the main call fails, so it pays for both,
+            // as a batch does.
+            let if_else = RuntimeCall::Utility(pallet_utility::Call::if_else {
+                main: Box::new(transfer.clone()),
+                fallback: Box::new(remark.clone()),
+            });
+            assert_eq!(fee_of(&if_else), CallFee::Regular(flat + remark_fee));
+
             // A wrapped call pays what the call inside it pays. For a call charged by weight, that
             // is the fee passed in, which covers the wrapper as well.
+            let dispatch_as_fallible = |call| {
+                RuntimeCall::Utility(pallet_utility::Call::dispatch_as_fallible {
+                    as_origin: Box::new(OriginCaller::system(frame_system::RawOrigin::Signed(
+                        alith(),
+                    ))),
+                    call: Box::new(call),
+                })
+            };
+            assert_eq!(fee_of(&dispatch_as_fallible(transfer.clone())), CallFee::Regular(flat));
+            assert_eq!(fee_of(&dispatch_as_fallible(remark.clone())), CallFee::Regular(weight_fee));
+            assert_eq!(
+                fee_of(&dispatch_as_fallible(evm_call.clone())),
+                CallFee::Regular(EnergyFeeCustomFee::ethereum_fee())
+            );
             let as_derivative = |call| {
                 RuntimeCall::Utility(pallet_utility::Call::as_derivative {
                     index: 0,
@@ -1202,7 +1287,10 @@ mod governance {
     use super::*;
     use frame_support::{
         assert_noop, assert_ok,
-        traits::{CrateVersion, Currency, PalletInfoAccess, ReservableCurrency, StorePreimage},
+        traits::{
+            CrateVersion, Currency, LockIdentifier, PalletInfoAccess, ReservableCurrency,
+            StorePreimage,
+        },
     };
     use pallet_democracy::{AccountVote, Conviction, Vote, VoteThreshold};
 
@@ -1225,22 +1313,31 @@ mod governance {
         <Balances as Currency<_>>::total_balance(&voter)
     }
 
+    /// Starts a referendum on a remark and returns its index.
+    fn start_referendum() -> pallet_democracy::ReferendumIndex {
+        let proposal =
+            Preimage::bound(RuntimeCall::System(frame_system::Call::remark { remark: vec![] }))
+                .unwrap();
+        Democracy::internal_start_referendum(proposal, VoteThreshold::SuperMajorityApprove, 0)
+    }
+
+    fn aye(balance: Balance) -> AccountVote<Balance> {
+        AccountVote::Standard { vote: Vote { aye: true, conviction: Conviction::None }, balance }
+    }
+
+    /// The amount of `voter()`'s lock with `id`.
+    fn voter_lock(id: LockIdentifier) -> Option<Balance> {
+        Balances::locks(&voter())
+            .into_iter()
+            .find(|lock| lock.id == id)
+            .map(|lock| lock.amount)
+    }
+
     #[test]
     fn democracy_vote_limit_is_total_balance() {
         new_test_ext().execute_with(|| {
             let total = fund_voter();
-            let proposal =
-                Preimage::bound(RuntimeCall::System(frame_system::Call::remark { remark: vec![] }))
-                    .unwrap();
-            let index = Democracy::internal_start_referendum(
-                proposal,
-                VoteThreshold::SuperMajorityApprove,
-                0,
-            );
-            let aye = |balance| AccountVote::Standard {
-                vote: Vote { aye: true, conviction: Conviction::None },
-                balance,
-            };
+            let index = start_referendum();
 
             assert_noop!(
                 Democracy::vote(RuntimeOrigin::signed(voter()), index, aye(total + 1)),
@@ -1248,8 +1345,7 @@ mod governance {
             );
             assert_ok!(Democracy::vote(RuntimeOrigin::signed(voter()), index, aye(total)));
 
-            let lock = Balances::locks(voter()).into_iter().find(|lock| lock.id == *b"democrac");
-            assert_eq!(lock.map(|lock| lock.amount), Some(total));
+            assert_eq!(voter_lock(*b"democrac"), Some(total));
         });
     }
 
@@ -1264,8 +1360,45 @@ mod governance {
 
             assert_eq!(pallet_elections_phragmen::Voting::<Runtime>::get(voter()).stake, total);
             let lock_id = <Runtime as pallet_elections_phragmen::Config>::PalletId::get();
-            let lock = Balances::locks(voter()).into_iter().find(|lock| lock.id == lock_id);
-            assert_eq!(lock.map(|lock| lock.amount), Some(total));
+            assert_eq!(voter_lock(lock_id), Some(total));
+        });
+    }
+
+    #[test]
+    fn vote_lock_does_not_block_council_bonds() {
+        new_test_ext().execute_with(|| {
+            System::set_block_number(1);
+            let total = fund_voter();
+            assert_ok!(Elections::submit_candidacy(RuntimeOrigin::signed(alith()), 0));
+            assert_ok!(Democracy::vote(
+                RuntimeOrigin::signed(voter()),
+                start_referendum(),
+                aye(total)
+            ));
+            let reserved = Balances::reserved_balance(voter());
+
+            // The democracy vote locks more than the free balance, and both bonds still come out
+            // of it.
+            assert_ok!(Elections::submit_candidacy(RuntimeOrigin::signed(voter()), 1));
+            assert_ok!(Elections::vote(RuntimeOrigin::signed(voter()), vec![alith()], total));
+
+            let bond = <Runtime as pallet_elections_phragmen::Config>::CandidacyBond::get();
+            let deposit = <Runtime as pallet_elections_phragmen::Config>::VotingBondBase::get()
+                + <Runtime as pallet_elections_phragmen::Config>::VotingBondFactor::get();
+            assert!(
+                pallet_elections_phragmen::Candidates::<Runtime>::get().contains(&(voter(), bond))
+            );
+            let voting = pallet_elections_phragmen::Voting::<Runtime>::get(voter());
+            assert_eq!((voting.stake, voting.deposit), (total, deposit));
+            assert_eq!(Balances::reserved_balance(voter()), reserved + bond + deposit);
+            for amount in [bond, deposit] {
+                System::assert_has_event(
+                    pallet_balances::Event::Reserved { who: voter(), amount }.into(),
+                );
+            }
+            let lock_id = <Runtime as pallet_elections_phragmen::Config>::PalletId::get();
+            assert_eq!(voter_lock(*b"democrac"), Some(total));
+            assert_eq!(voter_lock(lock_id), Some(total));
         });
     }
 
@@ -1275,12 +1408,12 @@ mod governance {
         // its new version uses the currency traits and update its version here.
         assert_eq!(
             Democracy::crate_version(),
-            CrateVersion::new(37, 0, 0),
+            CrateVersion::new(45, 0, 0),
             "pallet-democracy changed: check how it uses the currency traits, see `VotingCurrency`",
         );
         assert_eq!(
             Elections::crate_version(),
-            CrateVersion::new(38, 0, 0),
+            CrateVersion::new(46, 0, 0),
             "pallet-elections-phragmen changed: check how it uses the currency traits, see \
              `VotingCurrency`",
         );
@@ -1291,10 +1424,13 @@ mod offences {
     use super::*;
     use frame_support::assert_ok;
     use parachains_slashing::HandleReports;
-    use polkadot_primitives::slashing::{DisputesTimeSlot, SlashingOffenceKind};
-    use sp_core::{ecdsa, ed25519, sr25519, Pair};
+    use polkadot_primitives::{slashing::DisputesTimeSlot, DisputeOffenceKind};
+    use sp_consensus_beefy::{
+        ecdsa_crypto, known_payloads, Commitment, DoubleVotingProof, Payload, VoteMessage,
+    };
+    use sp_core::{ecdsa, ed25519, keccak_256, sr25519, Pair};
     use sp_runtime::{traits::Convert, Perbill};
-    use sp_staking::offence::{Offence, OffenceError, ReportOffence};
+    use sp_staking::offence::{Kind, Offence, OffenceError, ReportOffence};
 
     /// A validator as offences identify it: its stash and its exposure.
     type Offender = pallet_session::historical::IdentificationTuple<Runtime>;
@@ -1326,8 +1462,12 @@ mod offences {
             para_validator: sr25519_key.into(),
             para_assignment: sr25519_key.into(),
             authority_discovery: sr25519_key.into(),
-            beefy: ecdsa::Pair::from_string(&seed, None).unwrap().public().into(),
+            beefy: beefy_pair(validator).public().into(),
         }
+    }
+
+    fn beefy_pair(validator: u8) -> ecdsa::Pair {
+        ecdsa::Pair::from_string(&format!("//{validator}"), None).unwrap()
     }
 
     /// Runtime genesis with `VALIDATOR_COUNT` validators bonded and validating, at block 1.
@@ -1344,6 +1484,7 @@ mod offences {
                         .clone()
                         .map(|v| (stash(v), STAKE + ExistentialDeposit::get()))
                         .collect(),
+                    ..Default::default()
                 },
                 reputation: ReputationConfig {
                     accounts: validators
@@ -1356,6 +1497,7 @@ mod offences {
                         .clone()
                         .map(|v| (controller(v), stash(v), session_keys(v)))
                         .collect(),
+                    ..Default::default()
                 },
                 energy_generation: EnergyGenerationConfig {
                     stakers: validators
@@ -1394,6 +1536,25 @@ mod offences {
             validator_set_count: VALIDATOR_COUNT.into(),
             offender: offender(validator),
         }
+    }
+
+    /// Two votes that `validator` signs with its BEEFY key for different payloads in `round` of
+    /// set 0.
+    fn beefy_double_vote(
+        validator: u8,
+        round: BlockNumber,
+    ) -> DoubleVotingProof<BlockNumber, BeefyId, ecdsa_crypto::Signature> {
+        let pair = beefy_pair(validator);
+        let vote = |mmr_root: u8| {
+            let commitment = Commitment {
+                payload: Payload::from_single_entry(known_payloads::MMR_ROOT_ID, vec![mmr_root]),
+                block_number: round,
+                validator_set_id: 0,
+            };
+            let signature = pair.sign_prehashed(&keccak_256(&commitment.encode()));
+            VoteMessage { commitment, id: pair.public().into(), signature: signature.into() }
+        };
+        DoubleVotingProof { first: vote(1), second: vote(2) }
     }
 
     /// Stashes of the validators that pallet-session has disabled.
@@ -1444,8 +1605,7 @@ mod offences {
         );
     }
 
-    /// Reports `offence` through `report` and checks that energy-generation got it at `fraction`
-    /// and that pallet-session disabled the offender.
+    /// Reports `offence` through `report` and checks it with [`assert_offender_disabled`].
     fn assert_offence_disables_offender<O>(
         report: impl FnOnce(O) -> Result<(), OffenceError>,
         offence: O,
@@ -1458,8 +1618,20 @@ mod offences {
 
         assert_ok!(report(offence));
 
+        assert_offender_disabled(offender, O::ID, timeslot, fraction);
+    }
+
+    /// Checks that pallet-offences recorded an offence of `kind` at `timeslot`, that
+    /// energy-generation got it from `offender` at `fraction` and that pallet-session disabled
+    /// the offender.
+    fn assert_offender_disabled(
+        offender: AccountId,
+        kind: Kind,
+        timeslot: Vec<u8>,
+        fraction: Perbill,
+    ) {
         assert_slash_reported(offender, fraction);
-        System::assert_has_event(pallet_offences::Event::Offence { kind: O::ID, timeslot }.into());
+        System::assert_has_event(pallet_offences::Event::Offence { kind, timeslot }.into());
         assert_eq!(disabled_stashes(), vec![offender]);
     }
 
@@ -1490,19 +1662,27 @@ mod offences {
         });
     }
 
+    // pallet-beefy builds its offence only from a checked proof, so this test reports a signed
+    // double vote through the pallet's own call.
     #[test]
     fn beefy_equivocation_disables_offender() {
         new_test_ext_with_validators().execute_with(|| {
-            assert_offence_disables_offender(
-                report_equivocation,
-                pallet_beefy::EquivocationOffence {
-                    time_slot: pallet_beefy::TimeSlot::<BlockNumber> { set_id: 0, round: 1 },
-                    session_index: 0,
-                    validator_set_count: VALIDATOR_COUNT.into(),
-                    offender: offender(1),
-                },
+            let round = 1;
+            let key: BeefyId = beefy_pair(1).public().into();
+            let key_owner_proof = Historical::prove((sp_consensus_beefy::KEY_TYPE, key)).unwrap();
+
+            assert_ok!(Beefy::report_double_voting_unsigned(
+                RuntimeOrigin::none(),
+                Box::new(beefy_double_vote(1, round)),
+                key_owner_proof,
+            ));
+
+            assert_offender_disabled(
+                stash(1),
+                <pallet_beefy::EquivocationOffence<Offender, BlockNumber> as Offence<_>>::ID,
+                pallet_beefy::TimeSlot::<BlockNumber> { set_id: 0, round }.encode(),
                 EQUIVOCATION_FRACTION,
-            )
+            );
         });
     }
 
@@ -1515,9 +1695,9 @@ mod offences {
                     validator_set_count: VALIDATOR_COUNT.into(),
                     time_slot: DisputesTimeSlot::new(0, CandidateHash(H256::repeat_byte(1))),
                     offenders: vec![offender(1)],
-                    // What the private `SlashingOffence::new` sets for `ForInvalid`.
+                    // What the private `SlashingOffence::new` sets for `ForInvalidBacked`.
                     slash_fraction: Perbill::one(),
-                    kind: SlashingOffenceKind::ForInvalid,
+                    kind: DisputeOffenceKind::ForInvalidBacked,
                 },
                 Perbill::one(),
             )
@@ -1566,8 +1746,8 @@ mod xcm_tests {
     use sp_runtime::{traits::Dispatchable, DispatchError};
     use xcm::latest::prelude::{
         AccountId32, AccountKey20, Asset, AssetId, ClearOrigin, ExecuteXcm, Fungible, GeneralIndex,
-        Here, Location, OriginKind, PalletInstance, Parachain, ReceiveTeleportedAsset, Transact,
-        Weight, WeightLimit, Xcm, XcmError,
+        Here, InstructionError, Location, OriginKind, PalletInstance, Parachain,
+        ReceiveTeleportedAsset, Transact, Weight, WeightLimit, Xcm, XcmError,
     };
     use xcm::{VersionedAssets, VersionedLocation, VersionedXcm};
     use xcm_executor::{traits::TransferType, XcmExecutor};
@@ -1696,7 +1876,10 @@ mod xcm_tests {
                 Weight::MAX,
             );
 
-            assert_eq!(outcome.ensure_complete(), Err(XcmError::UntrustedTeleportLocation));
+            assert_eq!(
+                outcome.ensure_complete(),
+                Err(InstructionError { index: 0, error: XcmError::UntrustedTeleportLocation })
+            );
         });
     }
 
@@ -1817,7 +2000,7 @@ mod xcm_tests {
             });
             let message = Xcm(vec![Transact {
                 origin_kind: OriginKind::SovereignAccount,
-                require_weight_at_most: Weight::from_parts(u64::MAX / 2, u64::MAX / 2),
+                fallback_max_weight: None,
                 call: call.encode().into(),
             }]);
             let mut hash = [0u8; 32];
@@ -1830,7 +2013,10 @@ mod xcm_tests {
                 Weight::MAX,
             );
 
-            assert_eq!(outcome.ensure_complete(), Err(XcmError::NoPermission));
+            assert_eq!(
+                outcome.ensure_complete(),
+                Err(InstructionError { index: 0, error: XcmError::NoPermission })
+            );
         });
     }
 }
