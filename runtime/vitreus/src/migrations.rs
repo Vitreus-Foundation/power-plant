@@ -12,4 +12,6 @@ pub type Unreleased = (
         Runtime,
         pallet_session::migrations::v1::InitOffenceSeverity<Runtime>,
     >,
+    parachains_scheduler::migration::MigrateV2ToV3<Runtime>,
+    parachains_shared::migration::MigrateToV1<Runtime>,
 );
