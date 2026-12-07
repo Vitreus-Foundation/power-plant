@@ -9,8 +9,8 @@ impl pallet_assets::Config<DexPoolAssetsInstance> for Runtime {
     type RuntimeEvent = RuntimeEvent;
     type Balance = Balance;
     type RemoveItemsLimit = ConstU32<500>;
-    type AssetId = AssetId;
-    type AssetIdParameter = Compact<AssetId>;
+    type AssetId = u32;
+    type AssetIdParameter = Compact<u32>;
     type Currency = Balances;
     // Only the base pallet creates LP tokens, and an LP account costs its provider no deposit.
     type CreateOrigin = AsEnsureOriginWithArg<frame_support::traits::NeverEnsureOrigin<AccountId>>;
@@ -28,7 +28,7 @@ impl pallet_assets::Config<DexPoolAssetsInstance> for Runtime {
     type WeightInfo = pallet_assets::weights::SubstrateWeight<Runtime>;
     type ReserveData = ();
     #[cfg(feature = "runtime-benchmarks")]
-    type BenchmarkHelper = AssetsBenchmarkHelper;
+    type BenchmarkHelper = ();
 }
 
 impl pallet_assets_freezer::Config<DexPoolAssetsInstance> for Runtime {
@@ -66,7 +66,7 @@ impl pallet_asset_conversion::Config for Runtime {
     type Assets = NativeAndAssets;
     type PoolId = (NativeOrAssetId, NativeOrAssetId);
     type PoolLocator = DexPoolLocator;
-    type PoolAssetId = AssetId;
+    type PoolAssetId = u32;
     type PoolAssets = DexPoolAssets;
     // The DEX creates every pool with the fee of its tier, so no pool takes this one.
     type LPFee = DexAssetConversionLpFee;
