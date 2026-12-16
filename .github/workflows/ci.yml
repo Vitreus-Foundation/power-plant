@@ -95,17 +95,19 @@ jobs:
           sudo apt-get -o Acquire::Retries=0 -o Acquire::http::Timeout=10 install -y protobuf-compiler libclang-dev libssl-dev
 
       # Before build and test: check mode reports compile errors and lints sooner.
-      # Clippy lints only native code, so it skips the wasm build; `cargo build` does it.
+      # Clippy lints only native code, so it skips the runtime's wasm build. `cargo build` does it.
+      # `SKIP_WASM_BUILD` would skip dependencies too. The Rust cache keeps their `wasm_binary.rs`
+      # but not the wasm in `target/debug/wbuild`, and only a real build rebuilds that wasm.
       - run: cargo clippy --locked --features ${{ matrix.feature }} --workspace --all-targets -- --deny warnings
         env:
-          SKIP_WASM_BUILD: 1
+          SKIP_VITREUS_POWER_PLANT_RUNTIME_WASM_BUILD: 1
 
       - run: cargo build --locked --features ${{ matrix.feature }}
 
       - run: cargo test --features ${{ matrix.feature }} --workspace --locked
 
       # Only the benchmark tests: the other tests already ran above without the feature.
-      # They run on the pallet mocks, so the wasm build is skipped.
+      # They run on the pallet mocks, so the runtime's wasm build is skipped, as in clippy above.
       - run: cargo test --features ${{ matrix.feature }},runtime-benchmarks --workspace --locked benchmark
         env:
-          SKIP_WASM_BUILD: 1
+          SKIP_VITREUS_POWER_PLANT_RUNTIME_WASM_BUILD: 1
