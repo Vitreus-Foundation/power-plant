@@ -74,8 +74,11 @@ pub mod pallet {
     pub struct Pallet<T>(_);
 
     /// Possible operations on the configuration values of this pallet.
-    #[derive(TypeInfo, Debug, Clone, Encode, Decode, PartialEq)]
-    pub enum ConfigOp<T: Default + Codec> {
+    #[derive(TypeInfo, Debug, Clone, Encode, Decode, DecodeWithMemTracking, PartialEq)]
+    pub enum ConfigOp<T>
+    where
+        T: Default + Codec,
+    {
         /// Don't change.
         Noop,
         /// Set the given value.
@@ -153,6 +156,7 @@ pub mod pallet {
         type RewardRemainder: OnUnbalanced<StakeNegativeImbalanceOf<Self>>;
 
         /// The overarching event type.
+        #[allow(deprecated)]
         type RuntimeEvent: From<Event<Self>> + IsType<<Self as frame_system::Config>::RuntimeEvent>;
 
         /// The overarching hold reason.

@@ -100,13 +100,24 @@ impl<AccountId, Balance, ClaimData> OnClaimHandler<AccountId, Balance, ClaimData
 /// An Ethereum address (i.e. 20 bytes, used to represent an Ethereum account).
 ///
 /// This gets serialized to the 0x-prefixed hex representation.
-#[derive(Clone, Copy, PartialEq, Eq, Encode, Decode, Default, RuntimeDebug, TypeInfo)]
+#[derive(
+    Clone,
+    Copy,
+    PartialEq,
+    Eq,
+    Encode,
+    Decode,
+    DecodeWithMemTracking,
+    Default,
+    RuntimeDebug,
+    TypeInfo,
+)]
 pub struct EthereumAddress(pub [u8; 20]);
 
 impl sp_std::fmt::Display for EthereumAddress {
     fn fmt(&self, f: &mut sp_std::fmt::Formatter<'_>) -> sp_std::fmt::Result {
         let hex: String = rustc_hex::ToHex::to_hex(&self.0[..]);
-        write!(f, "0x{}", hex)
+        write!(f, "0x{hex}")
     }
 }
 
@@ -116,7 +127,7 @@ impl Serialize for EthereumAddress {
         S: Serializer,
     {
         let hex: String = rustc_hex::ToHex::to_hex(&self.0[..]);
-        serializer.serialize_str(&format!("0x{}", hex))
+        serializer.serialize_str(&format!("0x{hex}"))
     }
 }
 
@@ -134,7 +145,7 @@ impl<'de> Deserialize<'de> for EthereumAddress {
             ))?;
         }
         let raw: Vec<u8> = rustc_hex::FromHex::from_hex(s)
-            .map_err(|e| serde::de::Error::custom(format!("{:?}", e)))?;
+            .map_err(|e| serde::de::Error::custom(format!("{e:?}")))?;
         let mut r = Self::default();
         r.0.copy_from_slice(&raw);
         Ok(r)
@@ -142,7 +153,7 @@ impl<'de> Deserialize<'de> for EthereumAddress {
 }
 
 /// An Ethereum signature
-#[derive(Encode, Decode, Clone, TypeInfo)]
+#[derive(Encode, Decode, DecodeWithMemTracking, Clone, TypeInfo)]
 pub struct EcdsaSignature(pub [u8; 65]);
 
 impl PartialEq for EcdsaSignature {
@@ -169,6 +180,7 @@ pub mod pallet {
     #[pallet::config]
     pub trait Config<I: 'static = ()>: frame_system::Config + pallet_balances::Config {
         /// The overarching event type.
+        #[allow(deprecated)]
         type RuntimeEvent: From<Event<Self, I>>
             + IsType<<Self as frame_system::Config>::RuntimeEvent>;
 

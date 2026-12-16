@@ -263,6 +263,7 @@ pub fn testnet_genesis(
         // Monetary
         balances: BalancesConfig {
             balances: endowed_accounts.iter().cloned().map(|k| (k, ENDOWMENT)).collect(),
+            ..Default::default()
         },
         claiming: Default::default(),
         kickstart: Default::default(),
@@ -299,6 +300,7 @@ pub fn testnet_genesis(
                 .map(|account| (VNRG::get(), account, INITIAL_ENERGY_BALANCE))
                 .collect(),
             next_asset_id: Default::default(),
+            reserves: Default::default(),
         },
         pool_assets: Default::default(),
         reputation: ReputationConfig {
@@ -336,6 +338,7 @@ pub fn testnet_genesis(
                     )
                 })
                 .collect::<Vec<_>>(),
+            non_authority_keys: Default::default(),
         },
         technical_committee: TechnicalCommitteeConfig {
             members: endowed_accounts.iter().cloned().skip(3).take(3).collect(),
@@ -370,6 +373,7 @@ pub fn testnet_genesis(
         paras: Default::default(),
         xcm_pallet: Default::default(),
         beefy: Default::default(),
+        dex_pool_assets: Default::default(),
         vitreus_dex: Default::default(),
     }
 }
@@ -419,7 +423,7 @@ pub mod devnet_keys {
         BeefyId,
     ) {
         (
-            get_account_id_from_seed::<ecdsa::Public>(&format!("{}//stash", s)),
+            get_account_id_from_seed::<ecdsa::Public>(&format!("{s}//stash")),
             get_account_id_from_seed::<ecdsa::Public>(s),
             derive_dev::<BabeId>(s),
             derive_dev::<GrandpaId>(s),
@@ -432,7 +436,7 @@ pub mod devnet_keys {
     }
     /// Generate a crypto pair.
     pub fn derive_dev<TPublic: Public>(seed: &str) -> <TPublic::Pair as Pair>::Public {
-        TPublic::Pair::from_string(&format!("//{}", seed), None)
+        TPublic::Pair::from_string(&format!("//{seed}"), None)
             .expect("static values are valid; qed")
             .public()
     }
@@ -489,7 +493,7 @@ fn properties() -> Properties {
 fn default_parachains_host_configuration(
 ) -> polkadot_runtime_parachains::configuration::HostConfiguration<polkadot_primitives::BlockNumber>
 {
-    use polkadot_primitives::{vstaging::SchedulerParams, MAX_CODE_SIZE, MAX_POV_SIZE};
+    use polkadot_primitives::{SchedulerParams, MAX_CODE_SIZE, MAX_POV_SIZE};
 
     polkadot_runtime_parachains::configuration::HostConfiguration {
         validation_upgrade_cooldown: 2u32,

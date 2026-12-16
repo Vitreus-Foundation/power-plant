@@ -1203,7 +1203,7 @@ fn bond_puts_stake_on_hold() {
         assert_eq!(Balances::balance_on_hold(&HoldReason::Staking.into(), &stash), stake);
         assert_eq!(Balances::reserved_balance(stash), stake);
         assert_eq!(Balances::free_balance(stash), ed);
-        assert!(Balances::locks(stash).is_empty());
+        assert!(Balances::locks(&stash).is_empty());
         assert_eq!(PowerPlant::ledger(ctrl).map(|l| (l.total, l.active)), Some((stake, stake)));
         assert_eq!(*staking_events().last().unwrap(), Event::Bonded { stash, amount: stake });
     });
@@ -1269,7 +1269,7 @@ fn locked_balance_can_be_staked() {
         ));
 
         assert_eq!(asset::staked::<Test>(&stash), stake);
-        assert_eq!(Balances::locks(stash)[0].amount, stake);
+        assert_eq!(Balances::locks(&stash)[0].amount, stake);
     });
 }
 
@@ -6439,7 +6439,7 @@ mod hold_migration {
             for (controller, ledger) in ledgers {
                 assert_eq!(PowerPlant::ledger(controller), Some(ledger.clone()));
                 assert_eq!(asset::staked::<Test>(&ledger.stash), ledger.total);
-                assert!(Balances::locks(ledger.stash).is_empty());
+                assert!(Balances::locks(&ledger.stash).is_empty());
             }
             assert_eq!(PowerPlant::on_chain_storage_version(), 17);
         });
@@ -6490,7 +6490,7 @@ mod hold_migration {
                 assert_eq!(asset::staked::<Test>(&61), 7000);
                 assert_eq!(Balances::reserved_balance(61), 7000 + 3000);
                 assert_eq!(Balances::free_balance(61), 10);
-                assert!(Balances::locks(61).is_empty());
+                assert!(Balances::locks(&61).is_empty());
             });
     }
 
