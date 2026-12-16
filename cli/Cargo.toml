@@ -82,5 +82,4 @@ testnet-native = [
     "vitreus-service/testnet-native",
 ]
 
-malus = ["full-node", "vitreus-service/malus"]
 runtime-metrics = ["polkadot-node-metrics/runtime-metrics"]

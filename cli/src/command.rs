@@ -26,8 +26,6 @@ use vitreus_service::{self, eth::db_config_dir, ChainSpec};
 pub use crate::error::Error;
 #[cfg(feature = "runtime-benchmarks")]
 use chain_spec::devnet_keys::get_account_id_from_seed;
-#[cfg(feature = "hostperfcheck")]
-pub use polkadot_performance_test::PerfCheckError;
 #[cfg(feature = "pyroscope")]
 use pyroscope_pprofrs::{pprof_backend, PprofConfig};
 
@@ -80,20 +78,6 @@ impl SubstrateCli for Cli {
             },
         })
     }
-}
-
-/// Launch a node, accepting arguments just like a regular node,
-/// accepts an alternative overseer generator, to adjust behavior
-/// for integration tests as needed.
-/// `malus_finality_delay` restrict finality votes of this node
-/// to be at most `best_block - malus_finality_delay` height.
-#[cfg(feature = "malus")]
-pub fn run_node(
-    run: Cli,
-    overseer_gen: impl vitreus_service::OverseerGen,
-    malus_finality_delay: Option<u32>,
-) -> Result<()> {
-    run_node_inner(run, overseer_gen, malus_finality_delay, |_logger_builder, _config| {})
 }
 
 fn run_node_inner<F>(
