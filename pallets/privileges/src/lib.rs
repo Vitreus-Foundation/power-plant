@@ -108,8 +108,6 @@ mod tests;
 
 mod contribution_info;
 
-pub mod migration;
-
 pub mod weights;
 
 const INCREASE_VIP_POINTS_CONSTANT: u64 = 50;
@@ -144,6 +142,7 @@ pub mod pallet {
         frame_system::Config + pallet_energy_generation::Config + pallet_nac_managing::Config
     {
         /// The overarching event type.
+        #[allow(deprecated)]
         type RuntimeEvent: From<Event<Self>> + IsType<<Self as frame_system::Config>::RuntimeEvent>;
 
         /// The currency trait.
