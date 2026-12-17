@@ -2454,8 +2454,25 @@ impl_runtime_apis! {
         }
 
         fn query_delivery_fees(destination: VersionedLocation, message: VersionedXcm<()>, asset_id: VersionedAssetId) -> Result<VersionedAssets, XcmPaymentApiError> {
+            use xcm::{latest::{validate_send, Assets, Location, Xcm}, IdentifyVersion, IntoVersion};
             type AssetExchanger = <xcm_config::XcmConfig as xcm_executor::Config>::AssetExchanger;
-            XcmPallet::query_delivery_fees::<AssetExchanger>(destination, message, asset_id)
+
+            let free = match (Location::try_from(destination.clone()), Xcm::<()>::try_from(message.clone())) {
+                (Ok(dest), Ok(msg)) => validate_send::<xcm_config::XcmRouter>(dest, msg)
+                    .is_ok_and(|(_, fees)| fees.is_none()),
+                // pallet-xcm returns these errors itself.
+                _ => false,
+            };
+
+            // pallet-xcm takes exactly one fee asset, so it fails on free delivery, which has none.
+            if free {
+                let version = core::cmp::max(destination.identify_version(), message.identify_version());
+                VersionedAssets::from(Assets::new())
+                    .into_version(version)
+                    .map_err(|()| XcmPaymentApiError::VersionedConversionFailed)
+            } else {
+                XcmPallet::query_delivery_fees::<AssetExchanger>(destination, message, asset_id)
+            }
         }
     }
 

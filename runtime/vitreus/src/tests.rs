@@ -1962,6 +1962,57 @@ mod xcm_tests {
         });
     }
 
+    /// The delivery fee query answers free delivery with no assets, in the newer of the
+    /// destination's and the message's XCM versions.
+    #[test]
+    fn delivery_fee_query_returns_no_assets_for_free_delivery() {
+        use xcm::{IntoVersion, VersionedAssetId};
+        use xcm_runtime_apis::fees::runtime_decl_for_xcm_payment_api::XcmPaymentApi;
+        new_test_ext().execute_with(|| {
+            make_parachain_reachable(2000);
+            let destination = |version| {
+                VersionedLocation::from(parachain())
+                    .into_version(version)
+                    .expect("the parachain location converts to any XCM version")
+            };
+            let message = |version| {
+                VersionedXcm::from(Xcm::<()>(vec![ClearOrigin]))
+                    .into_version(version)
+                    .expect("`ClearOrigin` converts to any XCM version")
+            };
+            let asset_id = VersionedAssetId::from(AssetId(Location::here()));
+            let no_assets_in_v4 = Ok(VersionedAssets::V4(xcm::v4::Assets::new()));
+
+            assert_eq!(
+                Runtime::query_delivery_fees(destination(3), message(4), asset_id.clone()),
+                no_assets_in_v4
+            );
+            assert_eq!(
+                Runtime::query_delivery_fees(destination(4), message(3), asset_id),
+                no_assets_in_v4
+            );
+        });
+    }
+
+    /// A destination that no router serves still fails the delivery fee query.
+    #[test]
+    fn delivery_fee_query_to_unroutable_destination_fails() {
+        use xcm::VersionedAssetId;
+        use xcm_runtime_apis::fees::{
+            runtime_decl_for_xcm_payment_api::XcmPaymentApi, Error as XcmPaymentApiError,
+        };
+        new_test_ext().execute_with(|| {
+            assert_eq!(
+                Runtime::query_delivery_fees(
+                    VersionedLocation::from(Location::parent()),
+                    VersionedXcm::from(Xcm::<()>(vec![ClearOrigin])),
+                    VersionedAssetId::from(AssetId(Location::here())),
+                ),
+                Err(XcmPaymentApiError::Unroutable)
+            );
+        });
+    }
+
     /// Reserve transfers are disabled via `XcmReserveTransferFilter = Nothing`. Regression guard.
     #[test]
     fn signed_cannot_reserve_transfer() {
