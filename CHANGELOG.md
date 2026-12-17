@@ -13,6 +13,7 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 - Make the new `remove_upgrade_cooldown` of `paras` burn 1000 gVolt of VNRG per day of cooldown left
 - Slash validators 50% for BEEFY fork voting and future block voting, new in stable2512
 - Slash validators 2% for approving an invalid parachain block, new in stable2512
+- Add the `RuntimeViewFunction` runtime API
 
 ### Changed
 
