@@ -10,6 +10,7 @@ WORKDIR /app
 RUN apt update -y && \
     apt install -y \
     clang \
+    libclang-dev \
     protobuf-compiler
 
 # Copy the project files
@@ -20,6 +21,10 @@ RUN cargo build --features "$BUILD_FEATURES" --locked "--$PROFILE"
 
 #Stage 2: Create the final image
 FROM ubuntu:24.04
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends ca-certificates curl && \
+    rm -rf /var/lib/apt/lists/*
 
 # Set the working directory
 WORKDIR /app
@@ -33,3 +38,5 @@ COPY --from=builder \
     /app/target/release/polkadot-execute-worker \
     /app/target/release/polkadot-prepare-worker \
     /app/target/release/
+
+ENV PATH="/app/target/release:${PATH}"
