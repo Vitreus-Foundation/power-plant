@@ -1,4 +1,5 @@
 use super::*;
+use pallet_balances::WeightInfo as _;
 
 pub type Permanent = (
     pallet_xcm::migration::MigrateToLatestXcmVersion<Runtime>,
@@ -6,6 +7,7 @@ pub type Permanent = (
 );
 
 pub type Unreleased = (
+    pallet_treasury::migration::cleanup_proposals::Migration<Runtime, (), BalanceUnreserveWeight>,
     pallet_energy_generation::migrations::v17::MigrateStakeToHold<Runtime, Balances>,
     // The disabled validators get the highest offence severity, as `disable_index` gives them.
     pallet_session::migrations::v1::MigrateV0ToV1<
@@ -16,6 +18,11 @@ pub type Unreleased = (
     parachains_shared::migration::MigrateToV1<Runtime>,
     VitreusDexV7,
 );
+
+parameter_types! {
+    pub BalanceUnreserveWeight: Weight =
+        <Runtime as pallet_balances::Config>::WeightInfo::force_unreserve();
+}
 
 #[cfg(feature = "mainnet-runtime")]
 pub type VitreusDexV7 = ();
