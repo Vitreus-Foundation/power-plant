@@ -52,7 +52,6 @@ parameter_types! {
 impl pallet_faucet::Config for Test {
     type AccumulationPeriod = AccumulationPeriod;
     type MaxAmount = MaxAmount;
-    type RuntimeEvent = RuntimeEvent;
     type WeightInfo = ();
 }
 

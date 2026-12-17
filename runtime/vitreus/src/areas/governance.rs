@@ -321,7 +321,6 @@ parameter_types! {
 }
 
 impl pallet_treasury_extension::Config for Runtime {
-    type RuntimeEvent = RuntimeEvent;
     type EnergyAsset = EnergyAsset;
     type StaticEnergyAsset = StaticEnergyAsset;
     type LiquidEnergyAsset = LiquidEnergyAsset;
@@ -444,7 +443,6 @@ impl pallet_democracy::Config for Runtime {
 }
 
 impl pallet_democracy_extension::Config for Runtime {
-    type RuntimeEvent = RuntimeEvent;
     type ManageOrigin = EitherOfDiverse<
         pallet_collective::EnsureProportionAtLeast<AccountId, TechnicalCollective, 2, 3>,
         frame_system::EnsureRoot<AccountId>,
