@@ -82,7 +82,6 @@ frame-benchmarking-cli = { workspace = true, default-features = true }
 frame-benchmarking = { workspace = true, default-features = true }
 
 # Frontier
-fc-consensus = { workspace = true, default-features = true }
 fc-db = { workspace = true, default-features = true }
 fc-mapping-sync = { workspace = true, default-features = true }
 fc-rpc = { workspace = true, default-features = true }

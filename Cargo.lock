@@ -3248,22 +3248,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "fc-consensus"
-version = "2.0.0-dev"
-source = "git+https://github.com/Vitreus-Foundation/frontier?branch=stable2512#2b12e2aaa7ced711bf4e562f38217e95303104f0"
-dependencies = [
- "async-trait",
- "fp-consensus",
- "fp-rpc",
- "sc-consensus",
- "sp-api",
- "sp-block-builder",
- "sp-consensus",
- "sp-runtime",
- "thiserror 2.0.21",
-]
-
-[[package]]
 name = "fc-db"
 version = "2.0.0-dev"
 source = "git+https://github.com/Vitreus-Foundation/frontier?branch=stable2512#2b12e2aaa7ced711bf4e562f38217e95303104f0"
@@ -16612,7 +16596,6 @@ name = "vitreus-service"
 version = "1.2.0"
 dependencies = [
  "clap 4.5.20",
- "fc-consensus",
  "fc-db",
  "fc-mapping-sync",
  "fc-rpc",
