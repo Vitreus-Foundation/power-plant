@@ -38,7 +38,9 @@ where
 
         if let Some(nonce) = nonce {
             let key = frame_system::Account::<Runtime>::hashed_key_for(account);
-            if let Some(mut info) = read::<AccountInfo, _, _>(client, block, &key) {
+            if let Some(mut info) =
+                read::<AccountInfo, _, _>(client, overlayed_changes, block, &key)
+            {
                 info.nonce = nonce.unique_saturated_into();
                 overlayed_changes.set_storage(key, Some(info.encode()));
             }
@@ -50,10 +52,12 @@ where
             let asset_key = pallet_assets::Asset::<Runtime>::hashed_key_for(VNRG::get());
 
             if let (Some(mut asset_account), Some(mut asset)) = (
-                read::<AssetAccount, _, _>(client, block, &account_key),
-                read::<AssetDetails, _, _>(client, block, &asset_key),
+                read::<AssetAccount, _, _>(client, overlayed_changes, block, &account_key),
+                read::<AssetDetails, _, _>(client, overlayed_changes, block, &asset_key),
             ) {
-                let balance: Balance = balance.unique_saturated_into();
+                let requested: Balance = balance.unique_saturated_into();
+                // The EVM sees the balance less the minimum balance, which `Preserve` keeps.
+                let balance = requested.saturating_add(asset.min_balance);
                 // `pallet_assets` caps the spendable balance at the supply.
                 let others_supply = asset.supply.saturating_sub(asset_account.balance);
 
@@ -71,12 +75,21 @@ where
     }
 }
 
-/// Returns `None` also when the state can't be read or decoded.
-fn read<V: Decode, C, BE>(client: &C, block: H256, key: &[u8]) -> Option<V>
+/// Reads `key` from the overlay first, because Frontier applies the overrides of all accounts to
+/// one overlay. Returns `None` also when the state can't be read or decoded.
+fn read<V: Decode, C, BE>(
+    client: &C,
+    overlay: &mut OverlayedChanges<HashingFor<Block>>,
+    block: H256,
+    key: &[u8],
+) -> Option<V>
 where
     C: StorageProvider<Block, BE>,
     BE: Backend<Block>,
 {
-    let data = client.storage(block, &StorageKey(key.to_vec())).ok()??;
-    V::decode(&mut &data.0[..]).ok()
+    let data = match overlay.storage(key) {
+        Some(value) => value?.to_vec(),
+        None => client.storage(block, &StorageKey(key.to_vec())).ok()??.0,
+    };
+    V::decode(&mut &data[..]).ok()
 }
