@@ -297,7 +297,6 @@ fc-storage = { git = "https://github.com/Vitreus-Foundation/frontier", branch = 
 
 # Frontier Primitive
 fp-account = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
-fp-dynamic-fee = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
 fp-evm = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
 fp-rpc = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
 fp-self-contained = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }

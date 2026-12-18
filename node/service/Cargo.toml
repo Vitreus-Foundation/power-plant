@@ -89,7 +89,6 @@ fc-rpc = { workspace = true, default-features = true }
 fc-rpc-core = { workspace = true, default-features = true }
 fc-storage = { workspace = true, default-features = true }
 fp-account = { workspace = true, default-features = true }
-fp-dynamic-fee = { workspace = true, default-features = true }
 fp-rpc = { workspace = true, default-features = true }
 
 vitreus-power-plant-runtime = { workspace = true, default-features = true }

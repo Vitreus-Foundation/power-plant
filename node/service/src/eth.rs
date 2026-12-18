@@ -15,7 +15,7 @@ use sc_service::{error::Error as ServiceError, Configuration, SpawnTaskHandle, T
 use sc_transaction_pool::TransactionPoolHandle;
 use sp_api::ConstructRuntimeApi;
 use sp_consensus_babe::SlotDuration;
-use sp_core::{H256, U256};
+use sp_core::H256;
 use sp_runtime::traits::Block as BlockT;
 // Frontier
 pub use fc_consensus::FrontierBlockImport;
@@ -66,10 +66,6 @@ pub struct EthConfiguration {
 
     #[arg(long)]
     pub enable_dev_signer: bool,
-
-    /// The dynamic-fee pallet target gas price set by block author
-    #[arg(long, default_value = "1")]
-    pub target_gas_price: u64,
 
     /// Maximum allowed gas limit will be `block.gas_limit * execute_gas_limit_multiplier`
     /// when using eth_call/eth_estimateGas.
@@ -311,7 +307,6 @@ pub fn rpc_extensions_builder(
         config.prometheus_registry().cloned(),
     ));
 
-    let target_gas_price = eth_config.target_gas_price;
     let pending_create_inherent_data_providers = move |_, ()| async move {
         let current = sp_timestamp::InherentDataProvider::from_system_time();
         let next_slot = current.timestamp().as_millis() + slot_duration.as_millis();
@@ -321,8 +316,7 @@ pub fn rpc_extensions_builder(
                 *timestamp,
                 slot_duration,
             );
-        let dynamic_fee = fp_dynamic_fee::InherentDataProvider(U256::from(target_gas_price));
-        Ok((slot, timestamp, dynamic_fee))
+        Ok((slot, timestamp))
     };
 
     let node_name = config.network.node_name.clone();
