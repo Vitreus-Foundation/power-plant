@@ -118,15 +118,22 @@ where
     let secure_validator_mode = cli.run.base.validator && !cli.run.insecure_validator;
 
     runner.run_node_until_exit(move |config| async move {
-        let hwbench = (!cli.run.no_hardware_benchmarks)
-            .then_some(config.database.path().map(|database_path| {
-                let _ = std::fs::create_dir_all(database_path);
+        // The hardware benchmark and the storage monitor below both need this directory to exist.
+        let database_path = config.database.path();
+        if let Some(path) = database_path {
+            let _ = std::fs::create_dir_all(path);
+        }
+
+        let hwbench = if cli.run.no_hardware_benchmarks {
+            None
+        } else {
+            database_path.map(|path| {
                 sc_sysinfo::gather_hwbench(
-                    Some(database_path),
+                    Some(path),
                     &frame_benchmarking_cli::SUBSTRATE_REFERENCE_HARDWARE,
                 )
-            }))
-            .flatten();
+            })
+        };
 
         let database_source = config.database.clone();
         let vitreus_service::NewFull { task_manager, .. } = vitreus_service::build_full(
