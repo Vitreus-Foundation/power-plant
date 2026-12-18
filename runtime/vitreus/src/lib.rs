@@ -2501,6 +2501,26 @@ impl_runtime_apis! {
         }
     }
 
+    impl frame_support::view_functions::runtime_api::RuntimeViewFunction<Block> for Runtime {
+        fn execute_view_function(id: frame_support::view_functions::ViewFunctionId, input: Vec<u8>) -> Result<Vec<u8>, frame_support::view_functions::ViewFunctionDispatchError> {
+            #[cfg(feature = "testnet-runtime")]
+            {
+                use frame_support::view_functions::{ViewFunction, ViewFunctionDispatchError};
+
+                // These overstate what DEX pools pay. `VitreusDex` has its own quote view functions.
+                let refused = [
+                    pallet_asset_conversion::QuotePriceExactTokensForTokensViewFunction::<Runtime>::id(),
+                    pallet_asset_conversion::QuotePriceTokensForExactTokensViewFunction::<Runtime>::id(),
+                ];
+                if refused.iter().any(|r| (r.prefix, r.suffix) == (id.prefix, id.suffix)) {
+                    return Err(ViewFunctionDispatchError::NotFound(id));
+                }
+            }
+
+            Runtime::execute_view_function(id, input)
+        }
+    }
+
     impl sp_block_builder::BlockBuilder<Block> for Runtime {
         fn apply_extrinsic(extrinsic: <Block as BlockT>::Extrinsic) -> ApplyExtrinsicResult {
             Executive::apply_extrinsic(extrinsic)
