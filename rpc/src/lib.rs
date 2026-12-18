@@ -26,6 +26,8 @@ use vitreus_power_plant_runtime::{
 
 mod consensus_data_providers;
 mod eth;
+mod storage_override;
+
 pub use self::eth::{create_eth, EthDeps};
 
 /// Extra dependencies for Node
@@ -52,8 +54,7 @@ where
     BE: sc_client_api::Backend<Block> + 'static,
 {
     type EstimateGasAdapter = ();
-    type RuntimeStorageOverride =
-        fc_rpc::frontier_backend_client::SystemAccountId20StorageOverride<Block, C, BE>;
+    type RuntimeStorageOverride = storage_override::EvmAccountStorageOverride<C, BE>;
 }
 
 /// Instantiate all RPC extensions.

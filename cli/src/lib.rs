@@ -25,14 +25,6 @@ mod cli;
 mod command;
 #[cfg(feature = "cli")]
 mod error;
-#[cfg(all(feature = "hostperfcheck", build_type = "release"))]
-mod host_perf_check;
-
-#[cfg(feature = "service")]
-pub use service::{self, Block, CoreApi, ProvideRuntimeApi, TFullClient};
-
-#[cfg(feature = "malus")]
-pub use vitreus_service::overseer::prepared_overseer_builder;
 
 #[cfg(feature = "cli")]
 pub use cli::*;
