@@ -7,6 +7,11 @@
 mod converter;
 pub use converter::{AssetConverter, FixedPathAssetConverter};
 
+#[cfg(feature = "runtime-benchmarks")]
+mod benchmarking;
+#[cfg(feature = "runtime-benchmarks")]
+pub use benchmarking::BenchmarkHelper;
+
 #[cfg(test)]
 mod tests;
 
@@ -106,6 +111,10 @@ pub mod pallet {
         /// Decreasing it requires a migration, or stale entries stay in `TotalEnergyBurn` forever.
         #[pallet::constant]
         type BurnedEnergySessionsCount: Get<u32>;
+
+        /// Chooses the swap path and the liquidity asset for the benchmarks.
+        #[cfg(feature = "runtime-benchmarks")]
+        type BenchmarkHelper: BenchmarkHelper<Self::AssetKind>;
     }
 
     /// The maximum amount of energy that the broker can store.

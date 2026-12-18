@@ -1043,6 +1043,12 @@ impl FixedPathAssetConverter<Runtime> for NativeToEnergyConverter {
     fn conversion_rate() -> Option<FixedU128> {
         DynamicEnergy::exchange_rate()
     }
+
+    // The rate stays unset until the first session change.
+    #[cfg(feature = "runtime-benchmarks")]
+    fn ensure_successful() {
+        pallet_dynamic_energy::ExchangeRate::<Runtime>::put(FixedU128::from_u32(1));
+    }
 }
 
 pub struct LiquidEnergyToNativeConverter;
@@ -1075,6 +1081,14 @@ impl FixedPathAssetConverter<Runtime> for LiquidEnergyToNativeConverter {
             Err(_) => Err(credit),
         }
     }
+
+    #[cfg(feature = "runtime-benchmarks")]
+    fn ensure_successful() {
+        // Both directions read the same rate.
+        NativeToEnergyConverter::ensure_successful();
+        // With a quota, `reducible_balance` also reads the payout of the session so far.
+        pallet_dynamic_energy::SessionPayoutQuota::<Runtime>::put(Balance::MAX);
+    }
 }
 
 pub struct StaticEnergyToNativeConverter;
@@ -1092,6 +1106,14 @@ impl FixedPathAssetConverter<Runtime> for StaticEnergyToNativeConverter {
     ) -> Result<(), Credit<AccountId, NativeAndAssets>> {
         drop(credit);
         Ok(())
+    }
+
+    #[cfg(feature = "runtime-benchmarks")]
+    fn ensure_successful() {
+        use frame_support::traits::tokens::ConversionFromAssetBalance;
+        <AssetRate as ConversionFromAssetBalance<Balance, AssetId, Balance>>::ensure_successful(
+            SNRG::get(),
+        );
     }
 }
 
@@ -1127,6 +1149,10 @@ impl FixedPathAssetConverter<Runtime> for LiquidEnergyToEnergyConverter {
         drop(credit);
         Ok(())
     }
+
+    // The rate is constant, and the converter reads no state.
+    #[cfg(feature = "runtime-benchmarks")]
+    fn ensure_successful() {}
 }
 
 pub struct StaticEnergyToEnergyConverter;
@@ -1161,6 +1187,10 @@ impl FixedPathAssetConverter<Runtime> for StaticEnergyToEnergyConverter {
         drop(credit);
         Ok(())
     }
+
+    // The rate is constant, and the converter reads no state.
+    #[cfg(feature = "runtime-benchmarks")]
+    fn ensure_successful() {}
 }
 
 impl pallet_energy_broker::Config for Runtime {
@@ -1182,6 +1212,26 @@ impl pallet_energy_broker::Config for Runtime {
     type SwapFee = SwapFee;
     type EnergyAsset = VNRG;
     type BurnedEnergySessionsCount = BurnedEnergySessionsCount;
+    #[cfg(feature = "runtime-benchmarks")]
+    type BenchmarkHelper = EnergyBrokerBenchmarkHelper;
+}
+
+/// Picks what the `pallet_energy_broker` benchmarks swap and add as liquidity.
+#[cfg(feature = "runtime-benchmarks")]
+pub struct EnergyBrokerBenchmarkHelper;
+#[cfg(feature = "runtime-benchmarks")]
+impl pallet_energy_broker::BenchmarkHelper<NativeOrAssetId> for EnergyBrokerBenchmarkHelper {
+    // The only path whose converter credits VNRG to the broker, so only its swap burns the
+    // surplus and reports the sale to `DynamicEnergy`. Its converter also reads the payout quota.
+    // Check the choice again when adding a converter.
+    fn swap_path() -> (NativeOrAssetId, NativeOrAssetId) {
+        (LiquidEnergyToNativeConverter::SOURCE, LiquidEnergyToNativeConverter::TARGET)
+    }
+
+    // The output of the energy sales, which drain it.
+    fn liquidity_asset() -> NativeOrAssetId {
+        NativeOrAssetId::Native
+    }
 }
 
 parameter_types! {
@@ -2380,6 +2430,7 @@ mod benches {
         [frame_system, SystemBench::<Runtime>]
         [pallet_evm, EVM]
         [pallet_treasury_extension, TreasuryExtension]
+        [pallet_energy_broker, EnergyBroker]
         [polkadot_runtime_parachains::assigner_on_demand, OnDemandAssignmentProvider]
         // `request_revenue_at` fails while `SendXcm` is `()`: benchmark the other calls only.
         [polkadot_runtime_parachains::coretime, Coretime]
@@ -2392,6 +2443,7 @@ mod benches {
         [frame_system, SystemBench::<Runtime>]
         [pallet_evm, EVM]
         [pallet_treasury_extension, TreasuryExtension]
+        [pallet_energy_broker, EnergyBroker]
         [polkadot_runtime_parachains::assigner_on_demand, OnDemandAssignmentProvider]
         // `request_revenue_at` fails while `SendXcm` is `()`: benchmark the other calls only.
         [polkadot_runtime_parachains::coretime, Coretime]
