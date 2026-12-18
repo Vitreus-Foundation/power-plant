@@ -196,7 +196,6 @@ parameter_types! {
 }
 
 impl pallet_nac_managing::Config for Test {
-    type RuntimeEvent = RuntimeEvent;
     type AdminOrigin = frame_system::EnsureRoot<Self::AccountId>;
     type Nfts = Nfts;
     type CollectionId = CollectionId;
@@ -267,7 +266,6 @@ impl pallet_session::historical::Config for Test {
 }
 
 impl pallet_reputation::Config for Test {
-    type RuntimeEvent = RuntimeEvent;
     type WeightInfo = ();
 }
 
@@ -281,7 +279,6 @@ parameter_types! {
 }
 
 impl pallet_privileges::Config for Test {
-    type RuntimeEvent = RuntimeEvent;
     type Currency = Balances;
     type UnixTime = Timestamp;
     type PalletId = PrivilegesPalletId;
@@ -322,7 +319,6 @@ parameter_types! {
 }
 
 impl pallet_claiming::Config for Test {
-    type RuntimeEvent = RuntimeEvent;
     type Currency = Balances;
     type VestingSchedule = Vesting;
     type ClaimData = ();
@@ -414,7 +410,6 @@ impl pallet_energy_generation::Config for Test {
     type HistoryDepth = HistoryDepth;
     type RewardRemainder = RewardRemainderMock;
     type RuntimeHoldReason = RuntimeHoldReason;
-    type RuntimeEvent = RuntimeEvent;
     type Slash = ();
     type Reward = MockReward;
     type SessionsPerEra = SessionsPerEra;

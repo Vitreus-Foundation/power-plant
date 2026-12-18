@@ -560,7 +560,6 @@ impl pallet_assets_freezer::Config for Runtime {
 }
 
 impl pallet_reputation::Config for Runtime {
-    type RuntimeEvent = RuntimeEvent;
     type WeightInfo = ();
 }
 
@@ -823,7 +822,6 @@ impl pallet_energy_generation::Config for Runtime {
     type SessionChangeListeners = (TreasuryExtension, EnergyBroker, DynamicEnergy);
     type Reward = ();
     type RewardRemainder = ResolveTo<pallet_treasury::TreasuryAccountId<Runtime>, Balances>;
-    type RuntimeEvent = RuntimeEvent;
     type RuntimeHoldReason = RuntimeHoldReason;
     type SessionInterface = Self;
     type SessionsPerEra = SessionsPerEra;
@@ -937,7 +935,6 @@ parameter_types! {
 }
 
 impl pallet_nac_managing::Config for Runtime {
-    type RuntimeEvent = RuntimeEvent;
     type Nfts = Nfts;
     type CollectionId = CollectionId;
     type ItemId = ItemId;
@@ -956,7 +953,6 @@ parameter_types! {
 }
 
 impl pallet_privileges::Config for Runtime {
-    type RuntimeEvent = RuntimeEvent;
     type Currency = Balances;
     type UnixTime = Timestamp;
     type PalletId = PrivilegesPalletId;
@@ -1168,7 +1164,6 @@ impl FixedPathAssetConverter<Runtime> for StaticEnergyToEnergyConverter {
 }
 
 impl pallet_energy_broker::Config for Runtime {
-    type RuntimeEvent = RuntimeEvent;
     type ManageOrigin = EnsureRoot<AccountId>;
     type Balance = Balance;
     type HigherPrecisionBalance = sp_core::U256;
@@ -1198,7 +1193,6 @@ parameter_types! {
 }
 
 impl pallet_dynamic_energy::Config for Runtime {
-    type RuntimeEvent = RuntimeEvent;
     type ManageOrigin = EnsureRoot<AccountId>;
     type Balance = Balance;
     type HigherPrecisionBalance = sp_core::U256;
@@ -1215,7 +1209,6 @@ parameter_types! {
 }
 
 impl pallet_energy_fee::Config for Runtime {
-    type RuntimeEvent = RuntimeEvent;
     type ManageOrigin = MoreThanHalfCouncil;
     type GetConstantFee = GetConstantEnergyFee;
     type CustomFee = EnergyFee;
@@ -1245,7 +1238,6 @@ parameter_types! {
 }
 
 impl pallet_claiming::Config for Runtime {
-    type RuntimeEvent = RuntimeEvent;
     type Currency = Balances;
     type VestingSchedule = Vesting;
     type ClaimData = ();
@@ -1300,7 +1292,6 @@ impl pallet_claiming::OnClaimHandler<AccountId, Balance, KickstartClaimData>
 }
 
 impl pallet_claiming::Config<pallet_claiming::Instance1> for Runtime {
-    type RuntimeEvent = RuntimeEvent;
     type Currency = Balances;
     type VestingSchedule = Vesting;
     type ClaimData = KickstartClaimData;
@@ -1327,7 +1318,6 @@ impl pallet_vesting::Config for Runtime {
 }
 
 impl pallet_simple_vesting::Config for Runtime {
-    type RuntimeEvent = RuntimeEvent;
     type Currency = Balances;
     type BlockNumberToBalance = ConvertInto;
     type Slash = Treasury;
@@ -2069,7 +2059,6 @@ parameter_types! {
 
 #[cfg(feature = "testnet-runtime")]
 impl pallet_faucet::Config for Runtime {
-    type RuntimeEvent = RuntimeEvent;
     type MaxAmount = FaucetMaxAmount;
     type AccumulationPeriod = FaucetAccumulationPeriod;
     type WeightInfo = pallet_faucet::weights::SubstrateWeight<Runtime>;
@@ -2454,8 +2443,25 @@ impl_runtime_apis! {
         }
 
         fn query_delivery_fees(destination: VersionedLocation, message: VersionedXcm<()>, asset_id: VersionedAssetId) -> Result<VersionedAssets, XcmPaymentApiError> {
+            use xcm::{latest::{validate_send, Assets, Location, Xcm}, IdentifyVersion, IntoVersion};
             type AssetExchanger = <xcm_config::XcmConfig as xcm_executor::Config>::AssetExchanger;
-            XcmPallet::query_delivery_fees::<AssetExchanger>(destination, message, asset_id)
+
+            let free = match (Location::try_from(destination.clone()), Xcm::<()>::try_from(message.clone())) {
+                (Ok(dest), Ok(msg)) => validate_send::<xcm_config::XcmRouter>(dest, msg)
+                    .is_ok_and(|(_, fees)| fees.is_none()),
+                // pallet-xcm returns these errors itself.
+                _ => false,
+            };
+
+            // pallet-xcm takes exactly one fee asset, so it fails on free delivery, which has none.
+            if free {
+                let version = core::cmp::max(destination.identify_version(), message.identify_version());
+                VersionedAssets::from(Assets::new())
+                    .into_version(version)
+                    .map_err(|()| XcmPaymentApiError::VersionedConversionFailed)
+            } else {
+                XcmPallet::query_delivery_fees::<AssetExchanger>(destination, message, asset_id)
+            }
         }
     }
 

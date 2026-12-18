@@ -142,7 +142,6 @@ parameter_types! {
 }
 
 impl crate::Config for Test {
-    type RuntimeEvent = RuntimeEvent;
     type AdminOrigin = frame_system::EnsureRoot<Self::AccountId>;
     type Nfts = Nfts;
     type CollectionId = CollectionId;
@@ -186,7 +185,6 @@ impl pallet_assets::Config for Test {
 }
 
 impl pallet_reputation::Config for Test {
-    type RuntimeEvent = RuntimeEvent;
     type WeightInfo = ();
 }
 

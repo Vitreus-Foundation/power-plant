@@ -179,11 +179,6 @@ pub mod pallet {
 
     #[pallet::config]
     pub trait Config<I: 'static = ()>: frame_system::Config + pallet_balances::Config {
-        /// The overarching event type.
-        #[allow(deprecated)]
-        type RuntimeEvent: From<Event<Self, I>>
-            + IsType<<Self as frame_system::Config>::RuntimeEvent>;
-
         /// The currency mechanism, used for VTRS claiming.
         type Currency: Currency<Self::AccountId>;
 

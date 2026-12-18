@@ -162,7 +162,6 @@ pub(crate) fn energy_payout() -> u128 {
 }
 
 impl Config for Test {
-    type RuntimeEvent = RuntimeEvent;
     type ManageOrigin = EnsureRoot<u128>;
     type Balance = u128;
     type HigherPrecisionBalance = sp_core::U256;

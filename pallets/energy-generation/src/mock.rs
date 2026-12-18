@@ -137,7 +137,6 @@ impl pallet_balances::Config for Test {
 }
 
 impl pallet_reputation::Config for Test {
-    type RuntimeEvent = RuntimeEvent;
     type WeightInfo = ();
 }
 
@@ -371,7 +370,6 @@ impl pallet_energy_generation::Config for Test {
     type CooperatorExposureMultiplier = MockCooperatorExposureMultiplier;
     type Reward = MockReward;
     type RewardRemainder = RewardRemainderMock;
-    type RuntimeEvent = RuntimeEvent;
     type RuntimeHoldReason = RuntimeHoldReason;
     type SessionInterface = Self;
     type SessionsPerEra = SessionsPerEra;

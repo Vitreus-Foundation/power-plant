@@ -82,14 +82,12 @@ frame-benchmarking-cli = { workspace = true, default-features = true }
 frame-benchmarking = { workspace = true, default-features = true }
 
 # Frontier
-fc-consensus = { workspace = true, default-features = true }
 fc-db = { workspace = true, default-features = true }
 fc-mapping-sync = { workspace = true, default-features = true }
 fc-rpc = { workspace = true, default-features = true }
 fc-rpc-core = { workspace = true, default-features = true }
 fc-storage = { workspace = true, default-features = true }
 fp-account = { workspace = true, default-features = true }
-fp-dynamic-fee = { workspace = true, default-features = true }
 fp-rpc = { workspace = true, default-features = true }
 
 vitreus-power-plant-runtime = { workspace = true, default-features = true }

@@ -78,7 +78,6 @@ parameter_types! {
 }
 
 impl pallet_dynamic_energy::Config for Test {
-    type RuntimeEvent = RuntimeEvent;
     type ManageOrigin = EnsureRoot<u64>;
     type Balance = u128;
     type HigherPrecisionBalance = sp_core::U256;

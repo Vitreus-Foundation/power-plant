@@ -278,7 +278,6 @@ impl<const ID: u32> SwapFromEnergy<AccountId> for MockExchange<ID> {
 }
 
 impl crate::Config for Test {
-    type RuntimeEvent = RuntimeEvent;
     type EnergyAsset = ItemOf<Assets, ConstU32<ENERGY>, AccountId>;
     type StaticEnergyAsset = ItemOf<Assets, ConstU32<STATIC_ENERGY>, AccountId>;
     type LiquidEnergyAsset = ItemOf<Assets, ConstU32<LIQUID_ENERGY>, AccountId>;
