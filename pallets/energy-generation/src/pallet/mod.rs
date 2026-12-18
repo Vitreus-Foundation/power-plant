@@ -155,10 +155,6 @@ pub mod pallet {
         /// See [Era payout](./index.html#era-payout).
         type RewardRemainder: OnUnbalanced<StakeNegativeImbalanceOf<Self>>;
 
-        /// The overarching event type.
-        #[allow(deprecated)]
-        type RuntimeEvent: From<Event<Self>> + IsType<<Self as frame_system::Config>::RuntimeEvent>;
-
         /// The overarching hold reason.
         type RuntimeHoldReason: From<HoldReason>;
 

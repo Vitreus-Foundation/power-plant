@@ -35,7 +35,7 @@ use frame_support::{
     traits::{
         fungible::Inspect,
         tokens::{Fortitude, Preservation},
-        Currency, Get, Imbalance, IsType, OnUnbalanced,
+        Currency, Get, Imbalance, OnUnbalanced,
     },
 };
 use pallet_treasury::{BalanceOf, NegativeImbalanceOf, PositiveImbalanceOf};
@@ -81,11 +81,6 @@ pub mod pallet {
 
     #[pallet::config]
     pub trait Config<I: 'static = ()>: frame_system::Config + pallet_treasury::Config<I> {
-        /// Because this pallet emits events, it depends on the runtime definition of an event.
-        #[allow(deprecated)]
-        type RuntimeEvent: From<Event<Self, I>>
-            + IsType<<Self as frame_system::Config>::RuntimeEvent>;
-
         /// Energy asset.
         type EnergyAsset: Inspect<Self::AccountId>;
 

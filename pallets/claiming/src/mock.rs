@@ -82,7 +82,6 @@ parameter_types! {
 }
 
 impl pallet_claiming::Config for Test {
-    type RuntimeEvent = RuntimeEvent;
     type Currency = Balances;
     type VestingSchedule = Vesting;
     type ClaimData = ();

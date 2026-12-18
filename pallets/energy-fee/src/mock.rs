@@ -224,7 +224,6 @@ impl SwapIntoEnergy<AccountId> for MockEnergyExchange {
 }
 
 impl pallet_energy_fee::Config for Test {
-    type RuntimeEvent = RuntimeEvent;
     type ManageOrigin = EnsureRoot<AccountId>;
     type GetConstantFee = GetConstantEnergyFee;
     type CustomFee = EnergyFee;

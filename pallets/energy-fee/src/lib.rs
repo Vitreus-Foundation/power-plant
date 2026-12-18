@@ -135,10 +135,6 @@ pub mod pallet {
         + pallet_transaction_payment::Config
         + pallet_evm::Config<AccountProvider = pallet_evm::FrameSystemAccountProvider<Self>>
     {
-        /// Because this pallet emits events, it depends on the runtime's definition of an event.
-        #[allow(deprecated)]
-        type RuntimeEvent: From<Event<Self>> + IsType<<Self as frame_system::Config>::RuntimeEvent>;
-
         /// Defines who can manage parameters of this pallet.
         type ManageOrigin: EnsureOrigin<Self::RuntimeOrigin>;
 
