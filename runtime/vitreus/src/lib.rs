@@ -1212,6 +1212,7 @@ impl pallet_energy_broker::Config for Runtime {
     type SwapFee = SwapFee;
     type EnergyAsset = VNRG;
     type BurnedEnergySessionsCount = BurnedEnergySessionsCount;
+    type WeightInfo = pallet_energy_broker::weights::SubstrateWeight<Runtime>;
     #[cfg(feature = "runtime-benchmarks")]
     type BenchmarkHelper = EnergyBrokerBenchmarkHelper;
 }

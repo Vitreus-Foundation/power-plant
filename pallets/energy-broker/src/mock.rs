@@ -206,6 +206,7 @@ impl Config for Test {
     type SwapFee = ConstU32<20>; // means 2%
     type EnergyAsset = VNRG;
     type BurnedEnergySessionsCount = ConstU32<2>;
+    type WeightInfo = ();
     #[cfg(feature = "runtime-benchmarks")]
     type BenchmarkHelper = MockBenchmarkHelper;
 }
