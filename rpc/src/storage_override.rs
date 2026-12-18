@@ -37,7 +37,7 @@ where
         let account = AccountId::from(address);
 
         if let Some(nonce) = nonce {
-            let key = frame_system::Account::<Runtime>::hashed_key_for(&account);
+            let key = frame_system::Account::<Runtime>::hashed_key_for(account);
             if let Some(mut info) = read::<AccountInfo, _, _>(client, block, &key) {
                 info.nonce = nonce.unique_saturated_into();
                 overlayed_changes.set_storage(key, Some(info.encode()));
@@ -46,7 +46,7 @@ where
 
         if let Some(balance) = balance {
             let account_key =
-                pallet_assets::Account::<Runtime>::hashed_key_for(VNRG::get(), &account);
+                pallet_assets::Account::<Runtime>::hashed_key_for(VNRG::get(), account);
             let asset_key = pallet_assets::Asset::<Runtime>::hashed_key_for(VNRG::get());
 
             if let (Some(mut asset_account), Some(mut asset)) = (
