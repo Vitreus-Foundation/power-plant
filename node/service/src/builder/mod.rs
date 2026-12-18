@@ -712,7 +712,6 @@ where
 			let overseer_handle =
 				overseer_handle.as_ref().ok_or(Error::AuthoritiesRequireRealOverseer)?.clone();
 			let slot_duration = babe_link.config().slot_duration();
-			let target_gas_price = eth_config.target_gas_price;
 			let babe_config = sc_consensus_babe::BabeParams {
 				keystore: keystore_container.keystore(),
 				client: client.clone(),
@@ -741,10 +740,7 @@ where
 							slot_duration,
 						);
 
-						let dynamic_fee =
-							fp_dynamic_fee::InherentDataProvider(sp_core::U256::from(target_gas_price));
-
-						Ok((slot, timestamp, parachain, dynamic_fee))
+						Ok((slot, timestamp, parachain))
 					}
 				},
 				force_authoring,

@@ -289,7 +289,6 @@ substrate-wasm-builder = { git = "https://github.com/paritytech/polkadot-sdk", b
 # Frontier Client
 fc-api = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
 fc-cli = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
-fc-consensus = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
 fc-db = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
 fc-mapping-sync = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
 fc-rpc = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
@@ -298,7 +297,6 @@ fc-storage = { git = "https://github.com/Vitreus-Foundation/frontier", branch = 
 
 # Frontier Primitive
 fp-account = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
-fp-dynamic-fee = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
 fp-evm = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
 fp-rpc = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
 fp-self-contained = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }

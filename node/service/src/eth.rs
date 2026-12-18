@@ -15,10 +15,9 @@ use sc_service::{error::Error as ServiceError, Configuration, SpawnTaskHandle, T
 use sc_transaction_pool::TransactionPoolHandle;
 use sp_api::ConstructRuntimeApi;
 use sp_consensus_babe::SlotDuration;
-use sp_core::{H256, U256};
+use sp_core::H256;
 use sp_runtime::traits::Block as BlockT;
 // Frontier
-pub use fc_consensus::FrontierBlockImport;
 use fc_rpc::EthTask;
 pub use fc_rpc_core::types::{FeeHistoryCache, FeeHistoryCacheLimit, FilterPool};
 pub use fc_storage::{StorageOverride, StorageOverrideHandler};
@@ -64,12 +63,10 @@ pub struct EthConfiguration {
     #[arg(long, default_value = "2048")]
     pub fee_history_limit: u64,
 
+    /// Signs `eth_sendTransaction` with a built-in, publicly known development key, listed by
+    /// `eth_accounts`. For local development only.
     #[arg(long)]
     pub enable_dev_signer: bool,
-
-    /// The dynamic-fee pallet target gas price set by block author
-    #[arg(long, default_value = "1")]
-    pub target_gas_price: u64,
 
     /// Maximum allowed gas limit will be `block.gas_limit * execute_gas_limit_multiplier`
     /// when using eth_call/eth_estimateGas.
@@ -88,7 +85,7 @@ pub struct EthConfiguration {
     #[arg(long, value_enum, ignore_case = true, default_value_t = BackendType::default())]
     pub frontier_backend_type: BackendType,
 
-    // Sets the SQL backend's pool size.
+    /// Sets the SQL backend's pool size.
     #[arg(long, default_value = "100")]
     pub frontier_sql_backend_pool_size: u32,
 
@@ -100,8 +97,7 @@ pub struct EthConfiguration {
     #[arg(long, default_value = "4")]
     pub frontier_sql_backend_thread_count: u32,
 
-    /// Sets the SQL backend's query timeout in number of VM ops.
-    /// Default value is 200MB.
+    /// Sets the SQL backend's page cache size in KiB.
     #[arg(long, default_value = "209715200")]
     pub frontier_sql_backend_cache_size: u64,
 }
@@ -311,7 +307,6 @@ pub fn rpc_extensions_builder(
         config.prometheus_registry().cloned(),
     ));
 
-    let target_gas_price = eth_config.target_gas_price;
     let pending_create_inherent_data_providers = move |_, ()| async move {
         let current = sp_timestamp::InherentDataProvider::from_system_time();
         let next_slot = current.timestamp().as_millis() + slot_duration.as_millis();
@@ -321,8 +316,7 @@ pub fn rpc_extensions_builder(
                 *timestamp,
                 slot_duration,
             );
-        let dynamic_fee = fp_dynamic_fee::InherentDataProvider(U256::from(target_gas_price));
-        Ok((slot, timestamp, dynamic_fee))
+        Ok((slot, timestamp))
     };
 
     let node_name = config.network.node_name.clone();
