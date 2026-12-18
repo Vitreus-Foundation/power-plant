@@ -140,6 +140,8 @@ pub struct RunCmd {
 
 #[allow(missing_docs)]
 #[derive(Debug, Parser)]
+// The SDK defaults to litep2p.
+#[command(mut_arg("network_backend", |arg| arg.default_value("libp2p")))]
 pub struct Cli {
     #[command(subcommand)]
     pub subcommand: Option<Subcommand>,
@@ -152,4 +154,16 @@ pub struct Cli {
 
     #[command(flatten)]
     pub eth: EthConfiguration,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use sc_cli::{NetworkBackendType, SubstrateCli};
+
+    #[test]
+    fn libp2p_is_default_network_backend() {
+        let cli = Cli::try_from_iter(["vitreus"]).unwrap();
+        assert_eq!(cli.run.base.network_params.network_backend, NetworkBackendType::Libp2p);
+    }
 }
