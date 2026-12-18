@@ -89,7 +89,6 @@ impl pallet_democracy::Config for Test {
 }
 
 impl Config for Test {
-    type RuntimeEvent = RuntimeEvent;
     type ManageOrigin = EnsureRoot<Self::AccountId>;
     type Currency = Balances;
 }
