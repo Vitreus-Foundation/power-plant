@@ -63,6 +63,8 @@ pub struct EthConfiguration {
     #[arg(long, default_value = "2048")]
     pub fee_history_limit: u64,
 
+    /// Signs `eth_sendTransaction` with a built-in, publicly known development key, listed by
+    /// `eth_accounts`. For local development only.
     #[arg(long)]
     pub enable_dev_signer: bool,
 
@@ -83,7 +85,7 @@ pub struct EthConfiguration {
     #[arg(long, value_enum, ignore_case = true, default_value_t = BackendType::default())]
     pub frontier_backend_type: BackendType,
 
-    // Sets the SQL backend's pool size.
+    /// Sets the SQL backend's pool size.
     #[arg(long, default_value = "100")]
     pub frontier_sql_backend_pool_size: u32,
 
@@ -95,8 +97,7 @@ pub struct EthConfiguration {
     #[arg(long, default_value = "4")]
     pub frontier_sql_backend_thread_count: u32,
 
-    /// Sets the SQL backend's query timeout in number of VM ops.
-    /// Default value is 200MB.
+    /// Sets the SQL backend's page cache size in KiB.
     #[arg(long, default_value = "209715200")]
     pub frontier_sql_backend_cache_size: u64,
 }
