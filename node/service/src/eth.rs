@@ -77,11 +77,11 @@ pub struct EthConfiguration {
     pub execute_gas_limit_multiplier: u64,
 
     /// Size in bytes of the LRU cache for block data.
-    #[arg(long, default_value = "50")]
+    #[arg(long, default_value = "300000000")]
     pub eth_log_block_cache: usize,
 
     /// Size in bytes of the LRU cache for transactions statuses data.
-    #[arg(long, default_value = "50")]
+    #[arg(long, default_value = "300000000")]
     pub eth_statuses_cache: usize,
 
     /// Sets the frontier backend type (KeyValue or Sql)
