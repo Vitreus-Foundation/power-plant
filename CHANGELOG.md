@@ -30,6 +30,7 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 ### Fixed
 
 - Make `pallet-energy-generation` send unpaid offence reporter rewards to the Treasury instead of burning them
+- Return the bonds of unapproved `pallet-treasury` spend proposals and remove the proposals
 
 ## [216] - 2026-11-19
 

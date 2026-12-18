@@ -6,9 +6,12 @@ edition.workspace = true
 
 [dependencies]
 jsonrpsee = { workspace = true, features = ["server"] }
+parity-scale-codec = { workspace = true, default-features = true }
 thiserror = { workspace = true, default-features = true }
 
+frame-system = { workspace = true, default-features = true }
 mmr-rpc = { workspace = true, default-features = true }
+pallet-assets = { workspace = true, default-features = true }
 sc-client-api = { workspace = true, default-features = true }
 sc-consensus-babe = { workspace = true, default-features = true }
 sc-consensus-babe-rpc = { workspace = true, default-features = true }
@@ -29,6 +32,7 @@ sp-consensus-beefy = { workspace = true, default-features = true }
 sp-core = { workspace = true, default-features = true }
 sp-inherents = { workspace = true, default-features = true }
 sp-runtime = { workspace = true, default-features = true }
+sp-state-machine = { workspace = true, default-features = true }
 substrate-frame-rpc-system = { workspace = true, default-features = true }
 substrate-state-trie-migration-rpc = { workspace = true, default-features = true }
 
