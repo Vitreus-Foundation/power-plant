@@ -26,8 +26,6 @@ use vitreus_service::{self, eth::db_config_dir, ChainSpec};
 pub use crate::error::Error;
 #[cfg(feature = "runtime-benchmarks")]
 use chain_spec::devnet_keys::get_account_id_from_seed;
-#[cfg(feature = "hostperfcheck")]
-pub use polkadot_performance_test::PerfCheckError;
 #[cfg(feature = "pyroscope")]
 use pyroscope_pprofrs::{pprof_backend, PprofConfig};
 
@@ -82,20 +80,6 @@ impl SubstrateCli for Cli {
     }
 }
 
-/// Launch a node, accepting arguments just like a regular node,
-/// accepts an alternative overseer generator, to adjust behavior
-/// for integration tests as needed.
-/// `malus_finality_delay` restrict finality votes of this node
-/// to be at most `best_block - malus_finality_delay` height.
-#[cfg(feature = "malus")]
-pub fn run_node(
-    run: Cli,
-    overseer_gen: impl vitreus_service::OverseerGen,
-    malus_finality_delay: Option<u32>,
-) -> Result<()> {
-    run_node_inner(run, overseer_gen, malus_finality_delay, |_logger_builder, _config| {})
-}
-
 fn run_node_inner<F>(
     cli: Cli,
     overseer_gen: impl vitreus_service::OverseerGen,
@@ -118,15 +102,22 @@ where
     let secure_validator_mode = cli.run.base.validator && !cli.run.insecure_validator;
 
     runner.run_node_until_exit(move |config| async move {
-        let hwbench = (!cli.run.no_hardware_benchmarks)
-            .then_some(config.database.path().map(|database_path| {
-                let _ = std::fs::create_dir_all(database_path);
+        // The hardware benchmark and the storage monitor below both need this directory to exist.
+        let database_path = config.database.path();
+        if let Some(path) = database_path {
+            let _ = std::fs::create_dir_all(path);
+        }
+
+        let hwbench = if cli.run.no_hardware_benchmarks {
+            None
+        } else {
+            database_path.map(|path| {
                 sc_sysinfo::gather_hwbench(
-                    Some(database_path),
+                    Some(path),
                     &frame_benchmarking_cli::SUBSTRATE_REFERENCE_HARDWARE,
                 )
-            }))
-            .flatten();
+            })
+        };
 
         let database_source = config.database.clone();
         let vitreus_service::NewFull { task_manager, .. } = vitreus_service::build_full(
