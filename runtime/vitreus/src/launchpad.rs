@@ -438,7 +438,7 @@ impl pallet_launch_treasury::BenchmarkHelper<AccountId> for LaunchTreasuryBenchm
         use frame_support::traits::fungible::Mutate as _;
         use pallet_energy_generation::{RewardDestination, ValidatorPrefs};
         let who: AccountId = frame_benchmarking::account("treasury-target", i, 0);
-        if pallet_energy_generation::Validators::<Runtime>::contains_key(&who) {
+        if pallet_energy_generation::Validators::<Runtime>::contains_key(who) {
             return who;
         }
         // Bond the larger validator minimum, whatever NAC level the
@@ -451,19 +451,19 @@ impl pallet_launch_treasury::BenchmarkHelper<AccountId> for LaunchTreasuryBenchm
         // `OnNewAccount` granted.
         Reputation::force_set_points(
             frame_system::RawOrigin::Root.into(),
-            who.clone(),
+            who,
             pallet_reputation::ReputationPoint::from(ReputationTier::Trailblazer(1)),
         )
         .expect("root sets reputation");
         EnergyGeneration::bond(
-            frame_system::RawOrigin::Signed(who.clone()).into(),
-            who.clone(),
+            frame_system::RawOrigin::Signed(who).into(),
+            who,
             bond,
             RewardDestination::Stash,
         )
         .expect("bond validator");
         EnergyGeneration::validate(
-            frame_system::RawOrigin::Signed(who.clone()).into(),
+            frame_system::RawOrigin::Signed(who).into(),
             ValidatorPrefs {
                 commission: Perbill::zero(),
                 collaborative: true,
@@ -479,7 +479,7 @@ impl pallet_launch_treasury::BenchmarkHelper<AccountId> for LaunchTreasuryBenchm
         // Vanguard(1); give the vault the same tier again explicitly.
         Reputation::force_set_points(
             frame_system::RawOrigin::Root.into(),
-            vault.clone(),
+            *vault,
             pallet_reputation::ReputationPoint::from(ReputationTier::Vanguard(1)),
         )
         .expect("root sets reputation");
