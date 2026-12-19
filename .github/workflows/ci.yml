@@ -102,6 +102,12 @@ jobs:
         env:
           SKIP_VITREUS_POWER_PLANT_RUNTIME_WASM_BUILD: 1
 
+      # Code behind `runtime-benchmarks` and `try-runtime` builds only with these features, and
+      # some code only without them, so each build gets its own clippy pass.
+      - run: cargo clippy --locked --features ${{ matrix.feature }},runtime-benchmarks,try-runtime --workspace --all-targets -- --deny warnings
+        env:
+          SKIP_VITREUS_POWER_PLANT_RUNTIME_WASM_BUILD: 1
+
       - run: cargo build --locked --features ${{ matrix.feature }}
 
       - run: cargo test --features ${{ matrix.feature }} --workspace --locked

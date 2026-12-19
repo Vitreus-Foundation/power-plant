@@ -343,7 +343,7 @@ pub fn run() -> Result<()> {
                     let ext_builder = RemarkBuilder::new(client.clone());
                     let header = client.header(client.info().genesis_hash).unwrap().unwrap();
                     let inherent_data = inherent_benchmark_data(header)
-                        .map_err(|e| format!("generating inherent data: {:?}", e))?;
+                        .map_err(|e| format!("generating inherent data: {e:?}"))?;
                     // A relay chain block doesn't carry a storage proof, so it isn't recorded.
                     cmd.run(
                         config.chain_spec.name().into(),
@@ -369,7 +369,7 @@ pub fn run() -> Result<()> {
                     ]);
                     let header = client.header(client.info().genesis_hash).unwrap().unwrap();
                     let inherent_data = inherent_benchmark_data(header)
-                        .map_err(|e| format!("generating inherent data: {:?}", e))?;
+                        .map_err(|e| format!("generating inherent data: {e:?}"))?;
                     cmd.run(client, inherent_data, Vec::new(), &ext_factory)
                         .map_err(Error::SubstrateCli)
                 }),

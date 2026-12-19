@@ -23,6 +23,7 @@ use std::path::PathBuf;
 use vitreus_service::eth::EthConfiguration;
 
 #[allow(missing_docs)]
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, Parser)]
 pub enum Subcommand {
     /// Build a chain specification.
