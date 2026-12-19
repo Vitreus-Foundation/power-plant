@@ -8475,9 +8475,13 @@ version = "0.1.0"
 dependencies = [
  "frame-support",
  "frame-system",
+ "pallet-assets",
+ "pallet-balances",
  "pallet-proxy",
  "parity-scale-codec",
  "scale-info",
+ "sp-io",
+ "sp-runtime",
 ]
 
 [[package]]
