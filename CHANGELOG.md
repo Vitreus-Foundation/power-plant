@@ -7,21 +7,24 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+## [217] - 2026-12-19
+
 ### Added
 
+- Slash validators 50% for BEEFY fork voting and future block voting
+- Slash validators 2% for approving an invalid parachain block
 - Charge the new `if_else` and `dispatch_as_fallible` calls of `pallet-utility` by the calls inside them
 - Make the new `remove_upgrade_cooldown` of `paras` burn 1000 gVolt of VNRG per day of cooldown left
-- Slash validators 50% for BEEFY fork voting and future block voting, new in stable2512
-- Slash validators 2% for approving an invalid parachain block, new in stable2512
 - Add the `RuntimeViewFunction` runtime API
 
 ### Changed
 
-- Move the `pallet-energy-generation` stake from locked to reserved balance, leaving the existential deposit free
-- Let voters in `pallet-democracy` and `pallet-elections-phragmen` vote with their total balance, not only the free one
 - Upgrade the runtime to Polkadot SDK stable2512 and Frontier stable2512
 - Move the EVM version from Shanghai to Cancun
+- Require the new `authorization_list` argument in `call`, `create` and `create2` of `pallet-evm`
 - Update runtime APIs to `EthereumRuntimeRPCApi` v6, `BeefyApi` v6, `XcmPaymentApi` v2, `DryRunApi` v2 and `MmrApi` v3
+- Move the `pallet-energy-generation` stake from locked to reserved balance, leaving the existential deposit free
+- Let voters in `pallet-democracy` and `pallet-elections-phragmen` vote with their total balance, not only the free one
 - Update `pallet-vitreus-dex`, `pallet-launchpad` and `pallet-launch-treasury`, on testnet
 
 ### Removed

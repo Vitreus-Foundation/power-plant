@@ -6,7 +6,7 @@ pub type Permanent = (
     pallet_energy_generation::migrations::FixCooperatorStake<Runtime>,
 );
 
-pub type Unreleased = (
+pub type V0217 = (
     pallet_treasury::migration::cleanup_proposals::Migration<Runtime, (), BalanceUnreserveWeight>,
     pallet_energy_generation::migrations::v17::MigrateStakeToHold<Runtime, Balances>,
     // The disabled validators get the highest offence severity, as `disable_index` gives them.
@@ -18,6 +18,8 @@ pub type Unreleased = (
     parachains_shared::migration::MigrateToV1<Runtime>,
     VitreusDexV7,
 );
+
+pub type Unreleased = ();
 
 parameter_types! {
     pub BalanceUnreserveWeight: Weight =
