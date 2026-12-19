@@ -7,6 +7,14 @@
 mod converter;
 pub use converter::{AssetConverter, FixedPathAssetConverter};
 
+#[cfg(feature = "runtime-benchmarks")]
+mod benchmarking;
+#[cfg(feature = "runtime-benchmarks")]
+pub use benchmarking::BenchmarkHelper;
+
+pub mod weights;
+pub use weights::WeightInfo;
+
 #[cfg(test)]
 mod tests;
 
@@ -106,6 +114,13 @@ pub mod pallet {
         /// Decreasing it requires a migration, or stale entries stay in `TotalEnergyBurn` forever.
         #[pallet::constant]
         type BurnedEnergySessionsCount: Get<u32>;
+
+        /// Weights of the calls, generated from the benchmarks of this pallet.
+        type WeightInfo: WeightInfo;
+
+        /// Chooses the swap path and the liquidity asset for the benchmarks.
+        #[cfg(feature = "runtime-benchmarks")]
+        type BenchmarkHelper: BenchmarkHelper<Self::AssetKind>;
     }
 
     /// The maximum amount of energy that the broker can store.
@@ -232,11 +247,10 @@ pub mod pallet {
     }
 
     /// Pallet's callable functions.
-    #[pallet::call]
+    #[pallet::call(weight(<T as Config>::WeightInfo))]
     impl<T: Config> Pallet<T> {
         /// Swap the exact amount of input asset into output asset.
         #[pallet::call_index(0)]
-        #[pallet::weight(Weight::from_parts(200_000_000, 20000))]
         pub fn swap_exact_tokens_for_tokens(
             origin: OriginFor<T>,
             recipient: T::AccountId,
@@ -260,7 +274,6 @@ pub mod pallet {
 
         /// Swap any amount of input asset to get the exact amount of output asset.
         #[pallet::call_index(1)]
-        #[pallet::weight(Weight::from_parts(200_000_000, 20000))]
         pub fn swap_tokens_for_exact_tokens(
             origin: OriginFor<T>,
             recipient: T::AccountId,
@@ -284,7 +297,6 @@ pub mod pallet {
 
         /// Add liquidity to the energy broker.
         #[pallet::call_index(10)]
-        #[pallet::weight(Weight::from_parts(200_000_000, 20000))]
         pub fn force_add_liquidity(
             origin: OriginFor<T>,
             source: AccountIdLookupOf<T>,
@@ -314,7 +326,6 @@ pub mod pallet {
         /// override, so the capacity is derived from the energy burned in the last
         /// `BurnedEnergySessionsCount` sessions.
         #[pallet::call_index(11)]
-        #[pallet::weight(T::DbWeight::get().writes(1))]
         pub fn force_set_capacity(
             origin: OriginFor<T>,
             amount: Option<T::Balance>,

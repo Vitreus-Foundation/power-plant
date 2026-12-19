@@ -91,6 +91,10 @@ impl FixedPathAssetConverter<Test> for MockNativeToEnergyConverter {
     fn conversion_rate() -> Option<FixedU128> {
         Rate::get().reciprocal()
     }
+
+    // `Rate` has a value from the start.
+    #[cfg(feature = "runtime-benchmarks")]
+    fn ensure_successful() {}
 }
 
 pub struct MockEnergyToNativeConverter;
@@ -101,6 +105,10 @@ impl FixedPathAssetConverter<Test> for MockEnergyToNativeConverter {
     fn conversion_rate() -> Option<FixedU128> {
         Some(Rate::get())
     }
+
+    // `Rate` has a value from the start.
+    #[cfg(feature = "runtime-benchmarks")]
+    fn ensure_successful() {}
 }
 
 pub struct MockStaticEnergyToEnergyConverter;
@@ -133,6 +141,26 @@ impl FixedPathAssetConverter<Test> for MockStaticEnergyToEnergyConverter {
     ) -> Result<(), Credit<u128, NativeAndAssets>> {
         drop(credit);
         Ok(())
+    }
+
+    // The rate is constant, and the converter reads no state.
+    #[cfg(feature = "runtime-benchmarks")]
+    fn ensure_successful() {}
+}
+
+#[cfg(feature = "runtime-benchmarks")]
+pub struct MockBenchmarkHelper;
+#[cfg(feature = "runtime-benchmarks")]
+impl crate::BenchmarkHelper<NativeOrAssetId> for MockBenchmarkHelper {
+    // The only path that credits energy to the broker, so its swap also burns the surplus and
+    // reports the sale.
+    fn swap_path() -> (NativeOrAssetId, NativeOrAssetId) {
+        (MockEnergyToNativeConverter::SOURCE, MockEnergyToNativeConverter::TARGET)
+    }
+
+    // The output of the energy sales, which drain it.
+    fn liquidity_asset() -> NativeOrAssetId {
+        NativeOrAssetId::Native
     }
 }
 
@@ -178,6 +206,9 @@ impl Config for Test {
     type SwapFee = ConstU32<20>; // means 2%
     type EnergyAsset = VNRG;
     type BurnedEnergySessionsCount = ConstU32<2>;
+    type WeightInfo = ();
+    #[cfg(feature = "runtime-benchmarks")]
+    type BenchmarkHelper = MockBenchmarkHelper;
 }
 
 pub(crate) fn new_test_ext() -> sp_io::TestExternalities {

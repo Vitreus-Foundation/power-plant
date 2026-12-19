@@ -47,6 +47,11 @@ pub trait FixedPathAssetConverter<T: Config> {
     ) -> Result<(), Credit<T::AccountId, T::Assets>> {
         T::Assets::resolve(broker, credit)
     }
+
+    /// Sets up the state this converter reads, such as its rate, so that a swap along the path
+    /// succeeds and takes the converter's most expensive branch. The benchmark funds the accounts.
+    #[cfg(feature = "runtime-benchmarks")]
+    fn ensure_successful();
 }
 
 /// A trait for converting between asset pairs.
@@ -79,6 +84,12 @@ pub trait AssetConverter<T: Config> {
         broker: &T::AccountId,
         credit: Credit<T::AccountId, T::Assets>,
     ) -> Result<(), Credit<T::AccountId, T::Assets>>;
+
+    /// [`FixedPathAssetConverter::ensure_successful`] of the converter for `path`.
+    ///
+    /// Does nothing for a path no converter serves.
+    #[cfg(feature = "runtime-benchmarks")]
+    fn ensure_successful(path: &(T::AssetKind, T::AssetKind));
 }
 
 #[impl_trait_for_tuples::impl_for_tuples(30)]
@@ -142,5 +153,15 @@ impl<T: Config> AssetConverter<T> for Tuple {
             }
         )* );
         Err(credit)
+    }
+
+    #[cfg(feature = "runtime-benchmarks")]
+    #[allow(clippy::needless_return)]
+    fn ensure_successful(path: &(T::AssetKind, T::AssetKind)) {
+        for_tuples!( #(
+            if path == &(Tuple::SOURCE, Tuple::TARGET) {
+                return Tuple::ensure_successful();
+            }
+        )* );
     }
 }
