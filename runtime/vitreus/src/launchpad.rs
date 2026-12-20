@@ -87,9 +87,10 @@ impl pallet_asset_conversion::Config for Runtime {
     type BenchmarkHelper = pallet_asset_conversion::NativeOrWithIdFactory<AssetId>;
 }
 
-/// Launchpad token ids. `create_pool` cannot touch this range.
-pub const LAUNCHPAD_ASSET_ID_START: u128 = 1u128 << 64;
-pub const LAUNCHPAD_ASSET_ID_END: u128 = 1u128 << 65;
+/// Launchpad token ids, the upper half of the ids [`AssetIdsWithinU32`] allows. `create_pool`
+/// cannot touch this range.
+pub const LAUNCHPAD_ASSET_ID_START: u128 = 1u128 << 31;
+pub const LAUNCHPAD_ASSET_ID_END: u128 = 1u128 << 32;
 
 pub struct LaunchpadReservedAssets;
 impl frame_support::traits::Contains<NativeOrAssetId> for LaunchpadReservedAssets {
