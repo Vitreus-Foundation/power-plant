@@ -13,6 +13,7 @@ __pycache__/
 
 .env
 testnet_keys_envs
+node.key
 
 # direnv files
 .envrc

@@ -1,38 +1,48 @@
-version: "3.3"
-
-name: dev-ops
+name: vitreus-power-plant
 
 services:
-  archive_node:
-    image: vitreusfoundation/power-plant:testnet-latest
-    container_name: power-plant-archive-node
-    restart: always
+  archive:
+    image: vitreusfoundation/power-plant:${NODE_VERSION:?}
+    container_name: vitreus-power-plant-archive
+    restart: unless-stopped
+    logging:
+      driver: local
     volumes:
       - node_data:/tmp/node
+    secrets:
+      - node_key
     command: >
-      ./target/release/vitreus-power-plant-node
+      vitreus-power-plant-node
       --base-path /tmp/node
-      --chain ./target/release/vitreus-power-plant-testnet.json
+      --chain testnet
       --name testnet-archive-2
       --port 30333
+      --node-key-file /run/secrets/node_key
       --rpc-port 9944
       --rpc-external
       --rpc-max-connections 5000
-      --prometheus-external
       --rpc-cors all
+      --runtime-cache-size 32
+      --prometheus-external
       --state-pruning archive
+      --enable-offchain-indexing true
+      ${EXTRA_ARGS:-}
 
     ports:
       - "0.0.0.0:30333:30333/tcp"
       - "0.0.0.0:9944:9944/tcp"
       - "0.0.0.0:9615:9615/tcp"
     networks:
-      - vitreus_power_plant-network
+      - vitreus_power_plant_network
 
 volumes:
   node_data:
-    driver: local
+    name: vitreus-power-plant-data
 
 networks:
-  vitreus_power_plant-network:
+  vitreus_power_plant_network:
     name: vitreus_power_plant
+
+secrets:
+  node_key:
+    file: ./node.key
