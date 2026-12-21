@@ -23,6 +23,7 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 - Move the EVM version from Shanghai to Cancun
 - Update runtime APIs to `EthereumRuntimeRPCApi` v6, `BeefyApi` v6, `XcmPaymentApi` v2, `DryRunApi` v2 and `MmrApi` v3
 - Update `pallet-vitreus-dex`, `pallet-launchpad` and `pallet-launch-treasury`, on testnet
+- Update the `ParachainHost` runtime API to v15
 
 ### Removed
 
