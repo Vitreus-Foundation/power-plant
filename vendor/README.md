@@ -32,8 +32,11 @@ subsystems, two cumulus crates and `frame-benchmarking-cli`. The direct dependen
 `polkadot-node-core-chain-api`, `polkadot-node-core-runtime-api`, `polkadot-node-subsystem`,
 `polkadot-node-subsystem-util`, `polkadot-overseer`, `polkadot-service` and `vitreus-service`.
 
-The adaptation patch changes only the package's keys and lints, so all of them build against
-upstream's code at the commit of our SDK tag.
+The adaptation patch changes only the package's keys and lints. Patch 2 changes only
+`DefaultSubsystemClient::para_backing_state`, which only prospective-parachains asks for. It also
+makes the `RuntimeApiSubsystemClient` impl need `ExecutorProvider<Block>` from the client. Only
+`vitreus-service` and `polkadot-service` create a `DefaultSubsystemClient`, both over a full
+client, which implements it. The rest of the copy is upstream's code at the commit of our SDK tag.
 
 ## Rules
 
