@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alexander Pastushenka <a.pastushenka@gmail.com>
+Date: Mon, 21 Dec 2026 16:07:34 +0400
+Subject: [PATCH] Adapt to the workspace
+
+Upstream inherits package keys and lints from the polkadot-sdk
+workspace. Ours has no license or homepage, has its own authors and
+repository, and may move to another edition, so the copy sets the SDK's
+values itself.
+
+The copy turns clippy off, as cargo does for any git dependency: CI
+lints workspace members with --deny warnings, and upstream code isn't
+ours to fix.
+---
+ Cargo.toml | 14 +++++++-------
+ 1 file changed, 7 insertions(+), 7 deletions(-)
+
+diff --git a/Cargo.toml b/Cargo.toml
+index c5ed1e183bf660c64e6b4d968ab44967e6be24b1..cac4c7050042e4956ee3e5c44124e10886952982 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -2,14 +2,14 @@
+ name = "polkadot-node-subsystem-types"
+ description = "Subsystem traits and message definitions"
+ version = "28.0.0"
+-authors.workspace = true
+-edition.workspace = true
+-license.workspace = true
+-homepage.workspace = true
+-repository.workspace = true
++authors = ["Parity Technologies <admin@parity.io>"]
++edition = "2021"
++license = "GPL-3.0-only"
++homepage = "https://paritytech.github.io/polkadot-sdk/"
++repository = "https://github.com/paritytech/polkadot-sdk.git"
+ 
+-[lints]
+-workspace = true
++[lints.clippy]
++all = "allow"
+ 
+ [dependencies]
+ async-trait = { workspace = true }

@@ -17,11 +17,23 @@ vendor/
 
 | Crate | Replaces upstream through | Why a copy |
 |---|---|---|
+| `polkadot-node-subsystem-types` | `[patch]` | The node needs a fix in `DefaultSubsystemClient::para_backing_state`, which decodes the answer of a runtime built on stable2407 with the stable2512 layout. |
 
 ## What the `[patch]` copies reach
 
 A copy behind `[patch]` replaces the crate for every crate in the graph. This section says which
 crates that reaches and why the copy doesn't break them.
+
+### polkadot-node-subsystem-types
+
+Every crate that depends on it, directly or not, builds against the copy, the same on both
+networks: our `vitreus-service`, `vitreus-cli` and the node itself, the overseer and the
+subsystems, two cumulus crates and `frame-benchmarking-cli`. The direct dependents are
+`polkadot-node-core-chain-api`, `polkadot-node-core-runtime-api`, `polkadot-node-subsystem`,
+`polkadot-node-subsystem-util`, `polkadot-overseer`, `polkadot-service` and `vitreus-service`.
+
+The adaptation patch changes only the package's keys and lints, so all of them build against
+upstream's code at the commit of our SDK tag.
 
 ## Rules
 
