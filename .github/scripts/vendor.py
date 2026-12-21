@@ -50,8 +50,10 @@ def upstream(name):
     # git fetches a commit by its full hash only.
     if not re.fullmatch(r"[0-9a-f]{40}", source["commit"]):
         fail(f"{file}: commit must be a full 40-character hash, not {source['commit']}")
-    if source["path"].strip("/") in ("", "."):
-        fail(f"{file}: path must be a directory inside the repository, not its root")
+    path = os.path.normpath(source["path"])
+    if os.path.isabs(path) or path == "." or path.split("/")[0] == "..":
+        fail(f"{file}: path must be a directory inside the repository, not {source['path']}")
+    source["path"] = path
     return source
 
 
