@@ -2,14 +2,14 @@
 name = "polkadot-node-subsystem-types"
 description = "Subsystem traits and message definitions"
 version = "28.0.0"
-authors.workspace = true
-edition.workspace = true
-license.workspace = true
-homepage.workspace = true
-repository.workspace = true
+authors = ["Parity Technologies <admin@parity.io>"]
+edition = "2021"
+license = "GPL-3.0-only"
+homepage = "https://paritytech.github.io/polkadot-sdk/"
+repository = "https://github.com/paritytech/polkadot-sdk.git"
 
-[lints]
-workspace = true
+[lints.clippy]
+all = "allow"
 
 [dependencies]
 async-trait = { workspace = true }
