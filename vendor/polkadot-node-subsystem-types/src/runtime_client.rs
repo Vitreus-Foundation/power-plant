@@ -15,19 +15,21 @@
 // along with Polkadot.  If not, see <http://www.gnu.org/licenses/>.
 
 use async_trait::async_trait;
+use parity_scale_codec::{Decode, DecodeAll, Encode};
 use polkadot_primitives::{
 	async_backing::{self, Constraints},
 	runtime_api::ParachainHost,
 	slashing, ApprovalVotingParams, Block, BlockNumber, CandidateCommitments, CandidateEvent,
 	CandidateHash, CommittedCandidateReceiptV2 as CommittedCandidateReceipt, CoreIndex, CoreState,
-	DisputeState, ExecutorParams, GroupRotationInfo, Hash, Header, Id, InboundDownwardMessage,
-	InboundHrmpMessage, NodeFeatures, OccupiedCoreAssumption, PersistedValidationData,
-	PvfCheckStatement, ScrapedOnChainVotes, SessionIndex, SessionInfo, ValidationCode,
-	ValidationCodeHash, ValidatorId, ValidatorIndex, ValidatorSignature,
+	DisputeState, ExecutorParams, GroupRotationInfo, Hash, HeadData, Header, Id,
+	InboundDownwardMessage, InboundHrmpMessage, NodeFeatures, OccupiedCoreAssumption,
+	PersistedValidationData, PvfCheckStatement, ScrapedOnChainVotes, SessionIndex, SessionInfo,
+	UpgradeRestriction, ValidationCode, ValidationCodeHash, ValidatorId, ValidatorIndex,
+	ValidatorSignature,
 };
-use sc_client_api::{AuxStore, HeaderBackend};
+use sc_client_api::{AuxStore, CallExecutor, ExecutorProvider, HeaderBackend};
 use sc_transaction_pool_api::OffchainTransactionPoolFactory;
-use sp_api::{ApiError, ApiExt, ProvideRuntimeApi};
+use sp_api::{ApiError, ApiExt, CallContext, ProvideRuntimeApi};
 use sp_authority_discovery::AuthorityDiscoveryApi;
 use sp_blockchain::{BlockStatus, Info};
 use sp_consensus_babe::{BabeApi, Epoch};
@@ -385,7 +387,7 @@ impl<Client> DefaultSubsystemClient<Client> {
 #[async_trait]
 impl<Client> RuntimeApiSubsystemClient for DefaultSubsystemClient<Client>
 where
-	Client: ProvideRuntimeApi<Block> + Send + Sync,
+	Client: ProvideRuntimeApi<Block> + ExecutorProvider<Block> + Send + Sync,
 	Client::Api: ParachainHost<Block> + BabeApi<Block> + AuthorityDiscoveryApi<Block>,
 {
 	async fn validators(&self, at: Hash) -> Result<Vec<ValidatorId>, ApiError> {
@@ -618,7 +620,16 @@ where
 		at: Hash,
 		para_id: Id,
 	) -> Result<Option<async_backing::BackingState>, ApiError> {
-		self.client.runtime_api().para_backing_state(at, para_id)
+		const FUNCTION: &str = "ParachainHost_para_backing_state";
+		// The node asks for the backing state only from runtimes below ParachainHost v13, and from
+		// v13 only after `backing_constraints` fails. Below v13 the runtimes of our networks answer
+		// in the stable2407 layout, which `runtime_api()` can't decode.
+		let answer =
+			self.client.executor().call(at, FUNCTION, &para_id.encode(), CallContext::Offchain)?;
+		let state = Option::<stable2407::BackingState>::decode_all(&mut &answer[..]).map_err(
+			|error| ApiError::FailedToDecodeReturnValue { function: FUNCTION, error, raw: answer },
+		)?;
+		Ok(state.map(Into::into))
 	}
 
 	async fn async_backing_params(
@@ -728,3 +739,64 @@ where
 		self.client.get_aux(key)
 	}
 }
+
+/// `BackingState` in the layout of stable2407.
+///
+/// Only `Constraints` differs from stable2512: it lacks `max_head_data_size`. A stable2407
+/// candidate descriptor decodes as a version 1 `CandidateDescriptorV2`.
+mod stable2407 {
+	use super::*;
+
+	#[derive(Decode)]
+	pub(super) struct BackingState {
+		constraints: Constraints,
+		pending_availability: Vec<async_backing::CandidatePendingAvailability>,
+	}
+
+	#[derive(Decode)]
+	struct Constraints {
+		min_relay_parent_number: BlockNumber,
+		max_pov_size: u32,
+		max_code_size: u32,
+		ump_remaining: u32,
+		ump_remaining_bytes: u32,
+		max_ump_num_per_candidate: u32,
+		dmp_remaining_messages: Vec<BlockNumber>,
+		hrmp_inbound: async_backing::InboundHrmpLimitations,
+		hrmp_channels_out: Vec<(Id, async_backing::OutboundHrmpChannelLimitations)>,
+		max_hrmp_num_per_candidate: u32,
+		required_parent: HeadData,
+		validation_code_hash: ValidationCodeHash,
+		upgrade_restriction: Option<UpgradeRestriction>,
+		future_validation_code: Option<(BlockNumber, ValidationCodeHash)>,
+	}
+
+	impl From<BackingState> for async_backing::BackingState {
+		fn from(state: BackingState) -> Self {
+			let constraints = state.constraints;
+			Self {
+				constraints: super::Constraints {
+					min_relay_parent_number: constraints.min_relay_parent_number,
+					max_pov_size: constraints.max_pov_size,
+					max_code_size: constraints.max_code_size,
+					// The value that a runtime built on stable2512 answers with.
+					max_head_data_size:
+						super::Constraints::<BlockNumber>::DEFAULT_MAX_HEAD_DATA_SIZE,
+					ump_remaining: constraints.ump_remaining,
+					ump_remaining_bytes: constraints.ump_remaining_bytes,
+					max_ump_num_per_candidate: constraints.max_ump_num_per_candidate,
+					dmp_remaining_messages: constraints.dmp_remaining_messages,
+					hrmp_inbound: constraints.hrmp_inbound,
+					hrmp_channels_out: constraints.hrmp_channels_out,
+					max_hrmp_num_per_candidate: constraints.max_hrmp_num_per_candidate,
+					required_parent: constraints.required_parent,
+					validation_code_hash: constraints.validation_code_hash,
+					upgrade_restriction: constraints.upgrade_restriction,
+					future_validation_code: constraints.future_validation_code,
+				},
+				pending_availability: state.pending_availability,
+			}
+		}
+	}
+}
+
