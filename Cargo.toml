@@ -88,7 +88,7 @@ edition = "2021"
 repository = "https://github.com/Vitreus-Foundation/power-plant"
 # The node's version, which only the node crates inherit. A PR that bumps it releases the node
 # on merge, see RELEASE.md.
-version = "2.0.0"
+version = "2.0.1"
 
 # The polkadot-sdk release tag that Cargo.lock stays on. Every SDK entry below uses the same source
 # string, so this workspace, power-plant-experimental and Frontier build one copy of the SDK. If
