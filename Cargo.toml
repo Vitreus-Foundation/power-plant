@@ -78,6 +78,9 @@ fast-runtime = [
 # Members are the root package and every crate it reaches through path dependencies.
 [workspace]
 resolver = "3"
+# Only copies in vendor/, which [patch] doesn't make dependencies.
+members = ["vendor/*"]
+exclude = ["vendor/patches"]
 
 [workspace.package]
 authors = ["Vitreus Foundation"]
@@ -90,7 +93,8 @@ version = "2.0.0"
 # The polkadot-sdk release tag that Cargo.lock stays on. Every SDK entry below uses the same source
 # string, so this workspace, power-plant-experimental and Frontier build one copy of the SDK. If
 # adding a crate moves the lock to the branch head, put it back with
-# `cargo update -p frame-support --precise refs/tags/<tag>`.
+# `cargo update -p frame-support --precise refs/tags/<tag>`. The copies of SDK crates in vendor/
+# stay on its commit too.
 [workspace.metadata.polkadot-sdk]
 tag = "polkadot-stable2512-8"
 
