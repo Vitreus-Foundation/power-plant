@@ -60,8 +60,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check the SDK is on a release tag
+      - name: Check the SDK and its vendored crates are on a release tag
         run: python3 .github/scripts/dependencies.py sdk-pin
+
+      - name: Check the vendored crates are upstream with our patches
+        run: python3 .github/scripts/vendor.py check
 
   rust:
     name: "cargo clippy, build, test"

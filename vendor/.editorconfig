@@ -1,0 +1,4 @@
+# A patch has lines that end in a space: the empty lines of its context. An editor that trims them
+# breaks the patch.
+[*.patch]
+trim_trailing_whitespace = false

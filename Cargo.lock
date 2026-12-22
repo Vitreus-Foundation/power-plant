@@ -1342,7 +1342,7 @@ dependencies = [
 
 [[package]]
 name = "chain-spec"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "hex-literal",
  "polkadot-primitives",
@@ -7001,7 +7001,7 @@ checksum = "b93853da6d84c2e3c7d730d6473e8817692dd89be387eb01b94d7f108ecb5b8c"
 
 [[package]]
 name = "node-rpc-server"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "jsonrpsee",
 ]
@@ -9973,13 +9973,13 @@ dependencies = [
 [[package]]
 name = "polkadot-node-subsystem-types"
 version = "28.0.0"
-source = "git+https://github.com/paritytech/polkadot-sdk?branch=stable2512#e1f0f7a3eabaf4bbfcdb6bf8de98de799bd192b8"
 dependencies = [
  "async-trait",
  "derive_more 0.99.18",
  "fatality",
  "futures",
  "orchestra",
+ "parity-scale-codec",
  "polkadot-node-network-protocol",
  "polkadot-node-primitives",
  "polkadot-primitives",
@@ -16351,7 +16351,7 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 
 [[package]]
 name = "vitreus-cli"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "chain-spec",
  "clap 4.5.20",
@@ -16378,7 +16378,7 @@ dependencies = [
 
 [[package]]
 name = "vitreus-power-plant-node"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "color-eyre",
  "polkadot-node-core-pvf-common",
@@ -16511,7 +16511,7 @@ dependencies = [
 
 [[package]]
 name = "vitreus-rpc"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "energy-broker-rpc",
  "energy-fee-rpc",
@@ -16573,7 +16573,7 @@ dependencies = [
 
 [[package]]
 name = "vitreus-service"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "clap 4.5.20",
  "fc-db",
