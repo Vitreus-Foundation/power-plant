@@ -10,6 +10,7 @@ on:
       - "runtime/**"
       - "pallets/**"
       - "precompiles/**"
+      - "vendor/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - ".github/**/try-runtime*"
