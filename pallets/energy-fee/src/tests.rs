@@ -493,6 +493,37 @@ fn successful_evm_call_refunds_prepaid_fee() {
 }
 
 #[test]
+fn evm_call_without_energy_buys_energy_for_both_fees() {
+    new_test_ext(0).execute_with(|| {
+        let initial_vtrs_balance: Balance = BalancesVTRS::balance(&ALICE);
+        let fee = GetConstantEnergyFee::get();
+        let evm_call = alice_evm_call(DefaultBaseFeePerGas::get());
+        let dispatch_info = evm_call.get_dispatch_info();
+        // arbitrary number, since it does not influence resulting fee in this case
+        let computed_fee = TransactionPayment::compute_fee(1000, &dispatch_info, 0);
+
+        <EnergyFee as OnChargeTransaction<Test>>::withdraw_fee(
+            &ALICE,
+            &evm_call,
+            &dispatch_info,
+            computed_fee,
+            0,
+        )
+        .expect("Expected to withdraw fee");
+
+        // The EVM runner checks the balance before it charges the EVM fee, and only that charge
+        // buys missing energy. So the prepayment buys energy for the EVM fee as well and leaves
+        // it on the account.
+        let vtrs_for_both_fees = VNRG_TO_VTRS_RATE
+            .checked_mul_int(2 * fee)
+            .expect("Expected to calculate both fees in VTRS");
+        assert_eq!(BalancesVNRG::balance(&ALICE), fee);
+        assert_eq!(BalancesVTRS::balance(&ALICE), initial_vtrs_balance - vtrs_for_both_fees);
+        assert_eq!(FeeWithdrawals::get(), vec![ALICE]);
+    });
+}
+
+#[test]
 fn evm_call_without_funds_for_both_fees_is_rejected() {
     let fee = GetConstantEnergyFee::get();
     new_test_ext(fee).execute_with(|| {

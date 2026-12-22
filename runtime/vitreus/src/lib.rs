@@ -279,10 +279,10 @@ pub const BABE_GENESIS_EPOCH_CONFIG: sp_consensus_babe::BabeEpochConfiguration =
 decl_runtime_version! {
     impl_name: sp_runtime::Cow::Borrowed("vitreus-power-plant"),
     authoring_version: 1,
-    spec_version: 216,
+    spec_version: 217,
     impl_version: 0,
     apis: RUNTIME_API_VERSIONS,
-    transaction_version: 4,
+    transaction_version: 5,
     system_version: 1,
 }
 
@@ -526,6 +526,16 @@ parameter_types! {
     pub const MetadataDepositPerByte: Balance = 2;
 }
 
+/// Lets an asset be created only with an id that fits `u32`, whichever call or pallet creates
+/// it. A rejected creation fails with `CallbackFailed`.
+pub struct AssetIdsWithinU32;
+impl pallet_assets::AssetsCallback<AssetId, AccountId> for AssetIdsWithinU32 {
+    fn created(id: &AssetId, _owner: &AccountId) -> Result<(), ()> {
+        frame_support::ensure!(*id <= AssetId::from(u32::MAX), ());
+        Ok(())
+    }
+}
+
 impl pallet_assets::Config for Runtime {
     type RuntimeEvent = RuntimeEvent;
     type Balance = Balance;
@@ -547,7 +557,7 @@ impl pallet_assets::Config for Runtime {
     type Freezer = AssetsFreezer;
     type Holder = ();
     type Extra = ();
-    type CallbackHandle = ();
+    type CallbackHandle = AssetIdsWithinU32;
     type WeightInfo = pallet_assets::weights::SubstrateWeight<Runtime>;
     type ReserveData = ();
     #[cfg(feature = "runtime-benchmarks")]
@@ -2299,6 +2309,7 @@ pub type SignedPayload = generic::SignedPayload<RuntimeCall, TxExtension>;
 /// A release's migrations stay here until every network has run them. THE ORDER IS IMPORTANT.
 #[rustfmt::skip]
 pub type Migrations = (
+    migrations::V0217,
     migrations::Unreleased,
     migrations::Permanent,
 );
@@ -3320,7 +3331,7 @@ impl_runtime_apis! {
         }
     }
 
-    #[api_version(11)]
+    #[api_version(15)]
     impl runtime_api::ParachainHost<Block> for Runtime {
         fn validators() -> Vec<ValidatorId> {
             parachains_runtime_api_impl::validators::<Runtime>()
@@ -3485,6 +3496,27 @@ impl_runtime_apis! {
 
         fn candidates_pending_availability(para_id: ParaId) -> Vec<CommittedCandidateReceipt<Hash>> {
             parachains_runtime_api_impl::candidates_pending_availability::<Runtime>(para_id)
+        }
+
+        fn validation_code_bomb_limit() -> u32 {
+            parachains_runtime_api_impl::validation_code_bomb_limit::<Runtime>()
+        }
+
+        fn backing_constraints(para_id: ParaId) -> Option<polkadot_primitives::async_backing::Constraints> {
+            parachains_runtime_api_impl::backing_constraints::<Runtime>(para_id)
+        }
+
+        fn scheduling_lookahead() -> u32 {
+            parachains_runtime_api_impl::scheduling_lookahead::<Runtime>()
+        }
+
+        fn para_ids() -> Vec<ParaId> {
+            polkadot_runtime_parachains::runtime_api_impl::vstaging::para_ids::<Runtime>()
+        }
+
+        fn unapplied_slashes_v2(
+        ) -> Vec<(SessionIndex, CandidateHash, slashing::PendingSlashes)> {
+            parachains_runtime_api_impl::unapplied_slashes_v2::<Runtime>()
         }
     }
 

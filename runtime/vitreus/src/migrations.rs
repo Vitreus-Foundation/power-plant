@@ -6,7 +6,7 @@ pub type Permanent = (
     pallet_energy_generation::migrations::FixCooperatorStake<Runtime>,
 );
 
-pub type Unreleased = (
+pub type V0217 = (
     pallet_treasury::migration::cleanup_proposals::Migration<Runtime, (), BalanceUnreserveWeight>,
     pallet_energy_generation::migrations::v17::MigrateStakeToHold<Runtime, Balances>,
     // The disabled validators get the highest offence severity, as `disable_index` gives them.
@@ -16,8 +16,10 @@ pub type Unreleased = (
     >,
     parachains_scheduler::migration::MigrateV2ToV3<Runtime>,
     parachains_shared::migration::MigrateToV1<Runtime>,
-    VitreusDexV7,
+    V0217Launchpad,
 );
+
+pub type Unreleased = ();
 
 parameter_types! {
     pub BalanceUnreserveWeight: Weight =
@@ -25,9 +27,47 @@ parameter_types! {
 }
 
 #[cfg(feature = "mainnet-runtime")]
-pub type VitreusDexV7 = ();
+pub type V0217Launchpad = ();
 #[cfg(feature = "testnet-runtime")]
-pub type VitreusDexV7 = (
+pub type V0217Launchpad = (
     pallet_vitreus_dex::migrations::v7::MigrateToV7<Runtime>,
     pallet_vitreus_dex::migrations::EndowFeeEscrow<Runtime, xcm_config::TreasuryAccount>,
+    launchpad_asset_cursor::ResetLaunchpadAssetCursor,
 );
+
+#[cfg(feature = "testnet-runtime")]
+mod launchpad_asset_cursor {
+    use super::*;
+    use crate::launchpad::LaunchpadReservedAssets;
+    use frame_support::traits::{Contains, OnRuntimeUpgrade};
+
+    fn in_launch_range(id: AssetId) -> bool {
+        LaunchpadReservedAssets::contains(&NativeOrAssetId::WithId(id))
+    }
+
+    /// Removes the launchpad's asset id cursor if it lies outside the launch token range, so the
+    /// next launch takes its id from `LaunchAssetBase + NextLaunchId` again.
+    pub struct ResetLaunchpadAssetCursor;
+    impl OnRuntimeUpgrade for ResetLaunchpadAssetCursor {
+        fn on_runtime_upgrade() -> Weight {
+            let db = <Runtime as frame_system::Config>::DbWeight::get();
+            match pallet_launchpad::NextAssetId::<Runtime>::get() {
+                Some(cursor) if !in_launch_range(cursor) => {
+                    pallet_launchpad::NextAssetId::<Runtime>::kill();
+                    log::info!("Removed the launchpad asset id cursor {cursor}");
+                    db.reads_writes(1, 1)
+                },
+                _ => db.reads(1),
+            }
+        }
+
+        #[cfg(feature = "try-runtime")]
+        fn post_upgrade(_state: Vec<u8>) -> Result<(), sp_runtime::TryRuntimeError> {
+            frame_support::ensure!(
+                pallet_launchpad::NextAssetId::<Runtime>::get().is_none_or(in_launch_range),
+                "The launchpad asset id cursor lies outside the launch token range"
+            );
+            Ok(())
+        }
+    }
+}
