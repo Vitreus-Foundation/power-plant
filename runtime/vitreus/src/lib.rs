@@ -3277,7 +3277,7 @@ impl_runtime_apis! {
         }
     }
 
-    #[api_version(11)]
+    #[api_version(15)]
     impl runtime_api::ParachainHost<Block> for Runtime {
         fn validators() -> Vec<ValidatorId> {
             parachains_runtime_api_impl::validators::<Runtime>()
@@ -3442,6 +3442,27 @@ impl_runtime_apis! {
 
         fn candidates_pending_availability(para_id: ParaId) -> Vec<CommittedCandidateReceipt<Hash>> {
             parachains_runtime_api_impl::candidates_pending_availability::<Runtime>(para_id)
+        }
+
+        fn validation_code_bomb_limit() -> u32 {
+            parachains_runtime_api_impl::validation_code_bomb_limit::<Runtime>()
+        }
+
+        fn backing_constraints(para_id: ParaId) -> Option<polkadot_primitives::async_backing::Constraints> {
+            parachains_runtime_api_impl::backing_constraints::<Runtime>(para_id)
+        }
+
+        fn scheduling_lookahead() -> u32 {
+            parachains_runtime_api_impl::scheduling_lookahead::<Runtime>()
+        }
+
+        fn para_ids() -> Vec<ParaId> {
+            polkadot_runtime_parachains::runtime_api_impl::vstaging::para_ids::<Runtime>()
+        }
+
+        fn unapplied_slashes_v2(
+        ) -> Vec<(SessionIndex, CandidateHash, slashing::PendingSlashes)> {
+            parachains_runtime_api_impl::unapplied_slashes_v2::<Runtime>()
         }
     }
 
