@@ -82,9 +82,11 @@ pub type VitreusPrecompiles<R> = PrecompileSetBuilder<
 >;
 
 pub mod assets {
-    use crate::{AccountId, AssetId, Runtime, VNRG};
+    use crate::{AccountId, AssetId, Runtime, EVM, VNRG};
     use alloc::vec::Vec;
     use frame_support::traits::Defensive;
+    use pallet_assets::AssetsCallback;
+    use pallet_evm::AccountCodes;
     use pallet_evm_precompileset_assets_erc20::AccountIdAssetIdConversion;
     use sp_core::H160;
 
@@ -127,6 +129,41 @@ pub mod assets {
             asset_precompile_address(asset_id)
                 .map(AccountId::from)
                 .defensive_unwrap_or_default()
+        }
+    }
+
+    /// `PUSH1 0 PUSH1 0 REVERT`, the code pallet-revive also reports at its precompiles' addresses.
+    const REVERT_CODE: [u8; 5] = hex_literal::hex!("60006000fd");
+
+    /// Writes code that reverts at an asset's ERC-20 precompile address when the asset is created
+    /// and removes it when the asset is destroyed.
+    ///
+    /// Contracts and tools that check an address for code before calling it see the precompile
+    /// only with code there. A call with less gas than one storage read skips the precompile and
+    /// runs this code, so it reverts instead of succeeding with an empty answer. Creating an asset
+    /// whose address already holds code fails with `CallbackFailed`.
+    pub struct EvmRevertCode;
+    impl AssetsCallback<AssetId, AccountId> for EvmRevertCode {
+        fn created(id: &AssetId, _owner: &AccountId) -> Result<(), ()> {
+            if let Some(address) = asset_precompile_address(*id) {
+                frame_support::ensure!(!AccountCodes::<Runtime>::contains_key(address), ());
+                EVM::create_account(address, REVERT_CODE.to_vec(), None).map_err(|_| ())?;
+            }
+
+            Ok(())
+        }
+
+        fn destroyed(id: &AssetId) -> Result<(), ()> {
+            // `remove_account` drops the sufficient reference that `create_account` took, so it
+            // runs only where code was written. Assets created at genesis skip `created` and may
+            // have no code.
+            if let Some(address) = asset_precompile_address(*id) {
+                if AccountCodes::<Runtime>::contains_key(address) {
+                    EVM::remove_account(&address);
+                }
+            }
+
+            Ok(())
         }
     }
 }

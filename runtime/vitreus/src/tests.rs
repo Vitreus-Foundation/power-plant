@@ -2239,7 +2239,11 @@ mod assets {
 mod precompiles {
     use super::*;
     use crate::precompiles::assets::asset_precompile_address;
+    use frame_support::{assert_noop, assert_ok};
+    use pallet_evm::{AccountCodes, AccountCodesMetadata};
     use pallet_evm_precompileset_assets_erc20::AccountIdAssetIdConversion;
+
+    const NEW_ASSET: AssetId = 5;
 
     fn asset_of(address: H160) -> Option<AssetId> {
         <Runtime as AccountIdAssetIdConversion<AccountId, AssetId>>::account_to_asset_id(
@@ -2275,5 +2279,59 @@ mod precompiles {
             changed.0[byte] ^= 1;
             assert_eq!(asset_of(changed), None, "byte {byte}");
         }
+    }
+
+    #[test]
+    fn created_asset_gets_revert_code() {
+        new_test_ext().execute_with(|| {
+            let address = asset_precompile_address(NEW_ASSET).unwrap();
+
+            assert_ok!(Assets::force_create(
+                RuntimeOrigin::root(),
+                NEW_ASSET.into(),
+                alith(),
+                false,
+                1
+            ));
+
+            assert_eq!(AccountCodes::<Runtime>::get(address), hex_literal::hex!("60006000fd"));
+            assert!(AccountCodesMetadata::<Runtime>::contains_key(address));
+            assert_eq!(System::account(AccountId::from(address)).sufficients, 1);
+        });
+    }
+
+    #[test]
+    fn destroyed_asset_loses_revert_code() {
+        new_test_ext().execute_with(|| {
+            let address = asset_precompile_address(NEW_ASSET).unwrap();
+            assert_ok!(Assets::force_create(
+                RuntimeOrigin::root(),
+                NEW_ASSET.into(),
+                alith(),
+                false,
+                1
+            ));
+            assert!(AccountCodes::<Runtime>::contains_key(address));
+
+            assert_ok!(Assets::start_destroy(RuntimeOrigin::root(), NEW_ASSET.into()));
+            assert_ok!(Assets::finish_destroy(RuntimeOrigin::signed(alith()), NEW_ASSET.into()));
+
+            assert!(!AccountCodes::<Runtime>::contains_key(address));
+            assert!(!AccountCodesMetadata::<Runtime>::contains_key(address));
+            assert!(!frame_system::Account::<Runtime>::contains_key(AccountId::from(address)));
+        });
+    }
+
+    #[test]
+    fn asset_with_code_at_its_address_is_not_created() {
+        new_test_ext().execute_with(|| {
+            let address = asset_precompile_address(NEW_ASSET).unwrap();
+            assert_ok!(EVM::create_account(address, vec![0x00], None));
+
+            assert_noop!(
+                Assets::force_create(RuntimeOrigin::root(), NEW_ASSET.into(), alith(), false, 1),
+                pallet_assets::Error::<Runtime>::CallbackFailed
+            );
+        });
     }
 }
