@@ -60,8 +60,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - name: Check the SDK is on a release tag
+      - name: Check the SDK and its vendored crates are on a release tag
         run: python3 .github/scripts/dependencies.py sdk-pin
+
+      - name: Check the vendored crates are upstream with our patches
+        run: python3 .github/scripts/vendor.py check
 
   rust:
     name: "cargo clippy, build, test"
@@ -99,6 +102,12 @@ jobs:
       # `SKIP_WASM_BUILD` would skip dependencies too. The Rust cache keeps their `wasm_binary.rs`
       # but not the wasm in `target/debug/wbuild`, and only a real build rebuilds that wasm.
       - run: cargo clippy --locked --features ${{ matrix.feature }} --workspace --all-targets -- --deny warnings
+        env:
+          SKIP_VITREUS_POWER_PLANT_RUNTIME_WASM_BUILD: 1
+
+      # Code behind `runtime-benchmarks` and `try-runtime` builds only with these features, and
+      # some code only without them, so each build gets its own clippy pass.
+      - run: cargo clippy --locked --features ${{ matrix.feature }},runtime-benchmarks,try-runtime --workspace --all-targets -- --deny warnings
         env:
           SKIP_VITREUS_POWER_PLANT_RUNTIME_WASM_BUILD: 1
 

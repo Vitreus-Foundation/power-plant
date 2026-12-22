@@ -105,10 +105,13 @@ mod energy_fee {
         EIP7702Transaction, LegacyTransaction, TransactionAction, TransactionV3,
     };
     use fp_self_contained::SelfContainedCall;
-    use frame_support::{dispatch::PostDispatchInfo, traits::Hooks};
+    use frame_support::{
+        dispatch::{Pays, PostDispatchInfo},
+        traits::Hooks,
+    };
     use pallet_evm::OnChargeEVMTransaction;
-    use pallet_transaction_payment::OnChargeTransaction;
-    use sp_runtime::Perquintill;
+    use pallet_transaction_payment::{ChargeTransactionPayment, OnChargeTransaction};
+    use sp_runtime::{traits::DispatchTransaction, Perquintill};
     use vitreus_runtime_common::QuotePriceIntoEnergy;
 
     // The fee types as the config wires them, so the tests check what the runtime actually uses.
@@ -527,6 +530,58 @@ mod energy_fee {
             assert_eq!(asset_balance(&energy, &broker), 9 * fee);
             System::assert_has_event(
                 pallet_energy_fee::Event::<Runtime>::EnergyFeePaid { who: bob, amount: fee }.into(),
+            );
+        })
+    }
+
+    #[test]
+    fn signer_without_energy_completes_evm_call() {
+        new_test_ext().execute_with(|| {
+            System::set_block_number(1);
+            let energy = NativeOrAssetId::WithId(VNRG::get());
+            let broker = EnergyBroker::account_id();
+            let fee = EnergyFeeCustomFee::ethereum_fee();
+            fund_broker_with_vnrg(10 * fee);
+            let bob = AccountId::from([7u8; 20]);
+            Balances::set_balance(&bob, 1_000 * vtrs::UNITS);
+            let target = H160::from(alith().0);
+
+            let call = RuntimeCall::EVM(pallet_evm::Call::call {
+                source: H160::from(bob.0),
+                target,
+                input: vec![],
+                value: U256::zero(),
+                gas_limit: 1_000_000,
+                max_fee_per_gas: U256::one(),
+                max_priority_fee_per_gas: None,
+                nonce: None,
+                access_list: vec![],
+                authorization_list: vec![],
+            });
+            let info = call.get_dispatch_info();
+            let len = call.encode().len();
+            // Energy for the prepaid fee and for the fee the EVM charges.
+            let price = EnergyFeeExchange::quote_price_tokens_for_exact_tokens(2 * fee, true)
+                .expect("Expected the broker to price both fees");
+
+            let post_info = ChargeTransactionPayment::<Runtime>::from(0)
+                .dispatch_transaction(RuntimeOrigin::signed(bob), call, &info, len, 0)
+                .expect("Expected the signer to pay the prepaid fee")
+                .expect("Expected the EVM call to succeed");
+
+            // The EVM charges its fee, and the prepaid fee comes back as energy.
+            assert_eq!(post_info.pays_fee, Pays::No);
+            assert_eq!(Balances::free_balance(bob), 1_000 * vtrs::UNITS - price);
+            assert_eq!(asset_balance(&energy, &bob), fee);
+            assert_eq!(asset_balance(&energy, &broker), 8 * fee);
+            System::assert_has_event(
+                pallet_evm::Event::<Runtime>::Executed { address: target }.into(),
+            );
+            System::assert_has_event(
+                pallet_energy_fee::Event::<Runtime>::EnergyFeePaid { who: bob, amount: fee }.into(),
+            );
+            System::assert_has_event(
+                pallet_energy_fee::Event::<Runtime>::EnergyFeePaid { who: bob, amount: 0 }.into(),
             );
         })
     }
@@ -2148,6 +2203,37 @@ mod launchpad_free_trades {
             assert_eq!(
                 pallet_launchpad::Pallet::<Runtime>::free_trade_threshold(&curve),
                 Some(fee * 200)
+            );
+        });
+    }
+}
+
+mod assets {
+    use super::*;
+    use frame_support::{assert_noop, assert_ok};
+
+    #[test]
+    fn asset_ids_above_u32_are_rejected() {
+        new_test_ext().execute_with(|| {
+            let largest = AssetId::from(u32::MAX);
+            assert_ok!(Assets::force_create(
+                RuntimeOrigin::root(),
+                largest.into(),
+                alith(),
+                false,
+                1
+            ));
+            assert!(Assets::asset_exists(largest));
+
+            assert_noop!(
+                Assets::force_create(
+                    RuntimeOrigin::root(),
+                    (largest + 1).into(),
+                    alith(),
+                    false,
+                    1
+                ),
+                pallet_assets::Error::<Runtime>::CallbackFailed
             );
         });
     }

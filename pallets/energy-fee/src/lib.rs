@@ -100,7 +100,9 @@ pub enum CallFee<Balance> {
     Regular(Balance),
     /// The fee of an EVM call. A signed EVM call prepays it like a regular fee and gets it back
     /// once it has run: the EVM runner charges for the execution, and `pallet_evm` then returns
-    /// `Pays::No`.
+    /// `Pays::No`. The runner checks the balance before it charges, and only that charge buys
+    /// missing energy, so the prepayment also buys the energy for the runner's fee and leaves it
+    /// on the account.
     EVM(Balance),
 }
 
@@ -313,14 +315,15 @@ pub mod pallet {
                 return Ok(None);
             }
 
-            let fee = T::CustomFee::dispatch_info_to_fee(call, Some(dispatch_info), Some(fee))
-                .into_inner();
+            let call_fee = T::CustomFee::dispatch_info_to_fee(call, Some(dispatch_info), Some(fee));
+            let required = Self::required_energy(&call_fee);
+            let fee = call_fee.into_inner();
 
             if fee.is_zero() {
                 return Ok(None);
             }
 
-            Self::ensure_sufficient_energy(who, fee)
+            Self::ensure_sufficient_energy(who, required)
                 .map_err(|_| TransactionValidityError::Invalid(InvalidTransaction::Payment))?;
 
             let imbalance = T::EnergyAsset::withdraw(
@@ -337,7 +340,6 @@ pub mod pallet {
             Ok(Some(imbalance))
         }
 
-        /// An EVM call needs funds for two fees, see [`CallFee::EVM`].
         fn can_withdraw_fee(
             who: &T::AccountId,
             call: &T::RuntimeCall,
@@ -349,13 +351,9 @@ pub mod pallet {
                 return Ok(());
             }
 
-            let required =
-                match T::CustomFee::dispatch_info_to_fee(call, Some(dispatch_info), Some(fee)) {
-                    CallFee::Regular(fee) => fee,
-                    CallFee::EVM(fee) => fee.saturating_add(T::CustomFee::ethereum_fee()),
-                };
+            let call_fee = T::CustomFee::dispatch_info_to_fee(call, Some(dispatch_info), Some(fee));
 
-            Self::can_pay_fee(who, required)
+            Self::can_pay_fee(who, Self::required_energy(&call_fee))
                 .map_err(|_| TransactionValidityError::Invalid(InvalidTransaction::Payment))
         }
 
@@ -490,6 +488,15 @@ impl<T: Config> Pallet<T> {
         with_transaction(|| {
             TransactionOutcome::Rollback(Self::ensure_sufficient_energy(who, amount))
         })
+    }
+
+    /// The energy an account needs before a call with `call_fee` is dispatched. An EVM call needs
+    /// it for two fees, see [`CallFee::EVM`].
+    fn required_energy(call_fee: &CallFee<BalanceOf<T>>) -> BalanceOf<T> {
+        match call_fee {
+            CallFee::Regular(fee) => *fee,
+            CallFee::EVM(fee) => fee.saturating_add(T::CustomFee::ethereum_fee()),
+        }
     }
 
     /// Check if user `who` owns reducible balance of token used for charging fees

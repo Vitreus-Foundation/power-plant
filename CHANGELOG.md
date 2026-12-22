@@ -26,6 +26,9 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 - Move the `pallet-energy-generation` stake from locked to reserved balance, leaving the existential deposit free
 - Let voters in `pallet-democracy` and `pallet-elections-phragmen` vote with their total balance, not only the free one
 - Update `pallet-vitreus-dex`, `pallet-launchpad` and `pallet-launch-treasury`, on testnet
+- Update the `ParachainHost` runtime API to v15
+- Make `pallet-assets` reject asset ids above `u32::MAX`
+- Give new `pallet-launchpad` tokens ids from 2^31 to `u32::MAX`, on testnet
 
 ### Removed
 
@@ -35,6 +38,7 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 
 - Make `pallet-energy-generation` send unpaid offence reporter rewards to the Treasury instead of burning them
 - Return the bonds of unapproved `pallet-treasury` spend proposals and remove the proposals
+- Fix `pallet-energy-fee` so that signed EVM calls from accounts without VNRG no longer fail
 
 ## [216] - 2026-11-19
 

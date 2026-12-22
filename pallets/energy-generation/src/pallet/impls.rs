@@ -896,7 +896,7 @@ impl<T: Config> Pallet<T> {
         stash: T::AccountId,
         exposure: Exposure<T::AccountId, StakeOf<T>>,
     ) {
-        <ErasStakers<T>>::insert(&current_era, &stash, &exposure);
+        <ErasStakers<T>>::insert(current_era, &stash, &exposure);
     }
 
     #[cfg(feature = "runtime-benchmarks")]
