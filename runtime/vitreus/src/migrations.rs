@@ -6,7 +6,7 @@ pub type Permanent = (
     pallet_energy_generation::migrations::FixCooperatorStake<Runtime>,
 );
 
-pub type Unreleased = (
+pub type V0217 = (
     pallet_treasury::migration::cleanup_proposals::Migration<Runtime, (), BalanceUnreserveWeight>,
     pallet_energy_generation::migrations::v17::MigrateStakeToHold<Runtime, Balances>,
     // The disabled validators get the highest offence severity, as `disable_index` gives them.
@@ -16,8 +16,10 @@ pub type Unreleased = (
     >,
     parachains_scheduler::migration::MigrateV2ToV3<Runtime>,
     parachains_shared::migration::MigrateToV1<Runtime>,
-    UnreleasedLaunchpad,
+    V0217Launchpad,
 );
+
+pub type Unreleased = ();
 
 parameter_types! {
     pub BalanceUnreserveWeight: Weight =
@@ -25,9 +27,9 @@ parameter_types! {
 }
 
 #[cfg(feature = "mainnet-runtime")]
-pub type UnreleasedLaunchpad = ();
+pub type V0217Launchpad = ();
 #[cfg(feature = "testnet-runtime")]
-pub type UnreleasedLaunchpad = (
+pub type V0217Launchpad = (
     pallet_vitreus_dex::migrations::v7::MigrateToV7<Runtime>,
     pallet_vitreus_dex::migrations::EndowFeeEscrow<Runtime, xcm_config::TreasuryAccount>,
     launchpad_asset_cursor::ResetLaunchpadAssetCursor,

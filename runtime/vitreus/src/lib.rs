@@ -279,10 +279,10 @@ pub const BABE_GENESIS_EPOCH_CONFIG: sp_consensus_babe::BabeEpochConfiguration =
 decl_runtime_version! {
     impl_name: sp_runtime::Cow::Borrowed("vitreus-power-plant"),
     authoring_version: 1,
-    spec_version: 216,
+    spec_version: 217,
     impl_version: 0,
     apis: RUNTIME_API_VERSIONS,
-    transaction_version: 4,
+    transaction_version: 5,
     system_version: 1,
 }
 
@@ -2258,6 +2258,7 @@ pub type SignedPayload = generic::SignedPayload<RuntimeCall, TxExtension>;
 /// A release's migrations stay here until every network has run them. THE ORDER IS IMPORTANT.
 #[rustfmt::skip]
 pub type Migrations = (
+    migrations::V0217,
     migrations::Unreleased,
     migrations::Permanent,
 );
