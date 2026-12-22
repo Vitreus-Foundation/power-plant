@@ -16446,6 +16446,7 @@ dependencies = [
  "pallet-evm-precompile-balances-erc20",
  "pallet-evm-precompile-modexp",
  "pallet-evm-precompile-simple",
+ "pallet-evm-precompileset-assets-erc20",
  "pallet-faucet",
  "pallet-grandpa",
  "pallet-hotfix-sufficients",

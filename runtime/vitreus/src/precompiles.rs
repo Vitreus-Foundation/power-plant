@@ -1,7 +1,8 @@
-use frame_support::traits::ConstU64;
+use frame_support::traits::{ConstU64, GetDefault};
 use pallet_evm_precompile_balances_erc20::{Erc20BalancesPrecompile, Erc20Metadata};
 use pallet_evm_precompile_modexp::Modexp;
 use pallet_evm_precompile_simple::{ECRecover, ECRecoverPublicKey, Identity, Ripemd160, Sha256};
+use pallet_evm_precompileset_assets_erc20::Erc20AssetsPrecompileSet;
 
 use precompile_utils::precompile_set::*;
 
@@ -64,10 +65,59 @@ type VitreusPrecompilesAt<R> = (
 /// 0-1023: Ethereum Mainnet Precompiles
 /// 1024-2047 Precompiles that are not in Ethereum Mainnet but are neither Vitreus specific
 /// 2048-4095 Vitreus specific precompiles
+/// An asset's ERC-20 precompile sits at [`assets::asset_precompile_address`].
 pub type VitreusPrecompiles<R> = PrecompileSetBuilder<
     R,
     (
         // Skip precompiles if out of range.
         PrecompilesInRangeInclusive<(AddressU64<1>, AddressU64<4095>), VitreusPrecompilesAt<R>>,
+        // An asset's address starts with its id, so `PrecompileSetStartingWith` gets an empty
+        // prefix and the set checks the whole address in `account_to_asset_id`.
+        PrecompileSetStartingWith<
+            GetDefault,
+            Erc20AssetsPrecompileSet<R>,
+            (CallableByContract, CallableByPrecompile),
+        >,
     ),
 >;
+
+pub mod assets {
+    use crate::{AccountId, AssetId, Runtime};
+    use alloc::vec::Vec;
+    use frame_support::traits::Defensive;
+    use pallet_evm_precompileset_assets_erc20::AccountIdAssetIdConversion;
+    use sp_core::H160;
+
+    /// The bytes after the asset id in [`asset_precompile_address`].
+    const ASSET_PRECOMPILE_SUFFIX: [u8; 16] =
+        hex_literal::hex!("000000000000000000000000 0120 0000");
+
+    /// An asset's ERC-20 precompile address, or `None` for an id beyond `u32`.
+    ///
+    /// The address follows pallet-revive's layout of a precompile set, with the asset id in the
+    /// first 4 bytes and the set's prefix 0x0120 in bytes 16 and 17. Asset Hub uses the same
+    /// prefix for its trust-backed assets.
+    pub fn asset_precompile_address(asset_id: AssetId) -> Option<H160> {
+        let mut address = [0u8; 20];
+        address[..4].copy_from_slice(&u32::try_from(asset_id).ok()?.to_be_bytes());
+        address[4..].copy_from_slice(&ASSET_PRECOMPILE_SUFFIX);
+        Some(H160(address))
+    }
+
+    impl AccountIdAssetIdConversion<AccountId, AssetId> for Runtime {
+        fn account_to_asset_id(account: AccountId) -> Option<(Vec<u8>, AssetId)> {
+            let [a, b, c, d, suffix @ ..] = account.0;
+            if suffix == ASSET_PRECOMPILE_SUFFIX {
+                Some((suffix.to_vec(), u32::from_be_bytes([a, b, c, d]).into()))
+            } else {
+                None
+            }
+        }
+
+        fn asset_id_to_account(_prefix: &[u8], asset_id: AssetId) -> AccountId {
+            asset_precompile_address(asset_id)
+                .map(AccountId::from)
+                .defensive_unwrap_or_default()
+        }
+    }
+}

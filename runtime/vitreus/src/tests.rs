@@ -2235,3 +2235,37 @@ mod assets {
         });
     }
 }
+
+mod precompiles {
+    use super::*;
+    use crate::precompiles::assets::asset_precompile_address;
+    use pallet_evm_precompileset_assets_erc20::AccountIdAssetIdConversion;
+
+    fn asset_of(address: H160) -> Option<AssetId> {
+        <Runtime as AccountIdAssetIdConversion<AccountId, AssetId>>::account_to_asset_id(
+            address.into(),
+        )
+        .map(|(_, asset_id)| asset_id)
+    }
+
+    #[test]
+    fn asset_precompile_address_puts_id_before_suffix() {
+        let address = H160(hex_literal::hex!("0102030400000000000000000000000001200000"));
+
+        assert_eq!(asset_precompile_address(0x0102_0304), Some(address));
+        assert_eq!(asset_of(address), Some(0x0102_0304));
+        assert_eq!(asset_precompile_address(AssetId::from(u32::MAX) + 1), None);
+    }
+
+    #[test]
+    fn address_off_asset_layout_maps_to_no_asset() {
+        let address = asset_precompile_address(LNRG::get()).unwrap();
+
+        // Both ends of the zeros after the id, both bytes of the prefix and both trailing zeros.
+        for byte in [4, 15, 16, 17, 18, 19] {
+            let mut changed = address;
+            changed.0[byte] ^= 1;
+            assert_eq!(asset_of(changed), None, "byte {byte}");
+        }
+    }
+}

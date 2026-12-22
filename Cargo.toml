@@ -322,6 +322,7 @@ pallet-hotfix-sufficients = { git = "https://github.com/Vitreus-Foundation/front
 
 # Moonbeam
 pallet-evm-precompile-balances-erc20 = { path = "vendor/pallet-evm-precompile-balances-erc20", default-features = false }
+pallet-evm-precompileset-assets-erc20 = { path = "vendor/pallet-evm-precompileset-assets-erc20", default-features = false }
 
 # Vitreus pallets
 pallet-claiming = { path = "pallets/claiming", default-features = false }
