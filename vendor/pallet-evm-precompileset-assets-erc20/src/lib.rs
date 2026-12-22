@@ -38,7 +38,6 @@ use sp_std::{
 	convert::{TryFrom, TryInto},
 	marker::PhantomData,
 };
-use xcm_primitives::AccountIdAssetIdConversion;
 
 mod eip2612;
 use eip2612::Eip2612;
@@ -47,6 +46,15 @@ use eip2612::Eip2612;
 mod mock;
 #[cfg(test)]
 mod tests;
+
+/// This trait ensure we can convert AccountIds to AssetIds.
+pub trait AccountIdAssetIdConversion<Account, AssetId> {
+	// Get assetId and prefix from account
+	fn account_to_asset_id(account: Account) -> Option<(Vec<u8>, AssetId)>;
+
+	// Get AccountId from AssetId and prefix
+	fn asset_id_to_account(prefix: &[u8], asset_id: AssetId) -> Account;
+}
 
 /// System account size in bytes = Pallet_Name_Hash (16) + Storage_name_hash (16) +
 /// Blake2_128Concat (16) + AccountId (20) + AccountInfo (4 + 12 + AccountData (4* 16)) = 148

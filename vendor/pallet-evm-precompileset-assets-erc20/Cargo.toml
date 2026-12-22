@@ -1,6 +1,6 @@
 [package]
 name = "pallet-evm-precompileset-assets-erc20"
-authors = { workspace = true }
+authors = ["Moonsong-Labs"]
 description = "A Precompile to expose Assets pallet through an ERC20-compliant interface."
 edition = "2021"
 version = "0.1.0"
@@ -27,12 +27,9 @@ sp-std = { workspace = true }
 fp-evm = { workspace = true }
 pallet-evm = { workspace = true, features = [ "forbid-evm-reentrancy" ] }
 
-# Moonkit
-xcm-primitives = { workspace = true }
-
 [dev-dependencies]
 hex-literal = { workspace = true }
-libsecp256k1 = { workspace = true }
+libsecp256k1 = { workspace = true, features = [ "hmac" ] }
 sha3 = { workspace = true }
 
 # Moonbeam
@@ -41,7 +38,6 @@ precompile-utils = { workspace = true, features = [ "std", "testing" ] }
 pallet-balances = { workspace = true, features = [ "insecure_zero_ed" ] }
 pallet-timestamp = { workspace = true, features = [ "std" ] }
 parity-scale-codec = { workspace = true, features = [ "max-encoded-len", "std" ] }
-scale-info = { workspace = true, features = [ "derive" ] }
 sp-runtime = { workspace = true, features = [ "std" ] }
 
 [features]
@@ -50,15 +46,20 @@ std = [
 	"fp-evm/std",
 	"frame-support/std",
 	"frame-system/std",
+	"libsecp256k1/std",
 	"pallet-assets/std",
 	"pallet-balances/std",
 	"pallet-evm/std",
 	"pallet-timestamp/std",
 	"parity-scale-codec/std",
 	"precompile-utils/std",
+	"scale-info/std",
+	"sha3/std",
 	"sp-core/std",
 	"sp-io/std",
 	"sp-runtime/std",
 	"sp-std/std",
-	"xcm-primitives/std",
 ]
+
+[lints.clippy]
+all = "allow"
