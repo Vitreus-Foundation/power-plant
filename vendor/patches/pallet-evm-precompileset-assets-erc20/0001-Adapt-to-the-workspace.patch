@@ -1,0 +1,117 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alexander Pastushenka <a.pastushenka@gmail.com>
+Date: Tue, 22 Dec 2026 15:56:22 +0400
+Subject: [PATCH] Adapt to the workspace
+
+The copy sets Moonkit's authors and defines AccountIdAssetIdConversion
+itself, so it doesn't need Moonkit's xcm-primitives.
+
+The std feature reaches every dependency and scale-info leaves
+dev-dependencies, as zepter requires in CI. The tests need the hmac
+feature of libsecp256k1 to sign permits.
+
+Clippy is off, as cargo does for any git dependency, because CI lints
+workspace members with --deny warnings and upstream code isn't ours to
+fix.
+---
+ Cargo.toml  | 15 ++++++++-------
+ src/lib.rs  | 10 +++++++++-
+ src/mock.rs |  1 -
+ 3 files changed, 17 insertions(+), 9 deletions(-)
+
+diff --git a/Cargo.toml b/Cargo.toml
+index 50d36982ce0e5059f5f655508e3c53787b763b2b..8a31a973159cfeaf827de91522f5d559e9068e37 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,6 +1,6 @@
+ [package]
+ name = "pallet-evm-precompileset-assets-erc20"
+-authors = { workspace = true }
++authors = ["Moonsong-Labs"]
+ description = "A Precompile to expose Assets pallet through an ERC20-compliant interface."
+ edition = "2021"
+ version = "0.1.0"
+@@ -27,12 +27,9 @@ sp-std = { workspace = true }
+ fp-evm = { workspace = true }
+ pallet-evm = { workspace = true, features = [ "forbid-evm-reentrancy" ] }
+ 
+-# Moonkit
+-xcm-primitives = { workspace = true }
+-
+ [dev-dependencies]
+ hex-literal = { workspace = true }
+-libsecp256k1 = { workspace = true }
++libsecp256k1 = { workspace = true, features = [ "hmac" ] }
+ sha3 = { workspace = true }
+ 
+ # Moonbeam
+@@ -41,7 +38,6 @@ precompile-utils = { workspace = true, features = [ "std", "testing" ] }
+ pallet-balances = { workspace = true, features = [ "insecure_zero_ed" ] }
+ pallet-timestamp = { workspace = true, features = [ "std" ] }
+ parity-scale-codec = { workspace = true, features = [ "max-encoded-len", "std" ] }
+-scale-info = { workspace = true, features = [ "derive" ] }
+ sp-runtime = { workspace = true, features = [ "std" ] }
+ 
+ [features]
+@@ -50,15 +46,20 @@ std = [
+ 	"fp-evm/std",
+ 	"frame-support/std",
+ 	"frame-system/std",
++	"libsecp256k1/std",
+ 	"pallet-assets/std",
+ 	"pallet-balances/std",
+ 	"pallet-evm/std",
+ 	"pallet-timestamp/std",
+ 	"parity-scale-codec/std",
+ 	"precompile-utils/std",
++	"scale-info/std",
++	"sha3/std",
+ 	"sp-core/std",
+ 	"sp-io/std",
+ 	"sp-runtime/std",
+ 	"sp-std/std",
+-	"xcm-primitives/std",
+ ]
++
++[lints.clippy]
++all = "allow"
+diff --git a/src/lib.rs b/src/lib.rs
+index 784e5da31be0463b3e7e8cdbad3e03afe59413e1..1905200ebd9406b1fe142f5a67cba9ff7c714201 100644
+--- a/src/lib.rs
++++ b/src/lib.rs
+@@ -38,7 +38,6 @@ use sp_std::{
+ 	convert::{TryFrom, TryInto},
+ 	marker::PhantomData,
+ };
+-use xcm_primitives::AccountIdAssetIdConversion;
+ 
+ mod eip2612;
+ use eip2612::Eip2612;
+@@ -48,6 +47,15 @@ mod mock;
+ #[cfg(test)]
+ mod tests;
+ 
++/// This trait ensure we can convert AccountIds to AssetIds.
++pub trait AccountIdAssetIdConversion<Account, AssetId> {
++	// Get assetId and prefix from account
++	fn account_to_asset_id(account: Account) -> Option<(Vec<u8>, AssetId)>;
++
++	// Get AccountId from AssetId and prefix
++	fn asset_id_to_account(prefix: &[u8], asset_id: AssetId) -> Account;
++}
++
+ /// System account size in bytes = Pallet_Name_Hash (16) + Storage_name_hash (16) +
+ /// Blake2_128Concat (16) + AccountId (20) + AccountInfo (4 + 12 + AccountData (4* 16)) = 148
+ pub const SYSTEM_ACCOUNT_SIZE: u64 = 148;
+diff --git a/src/mock.rs b/src/mock.rs
+index 3b97e17f39d1558db2ebe545ff715265e5c373ff..0e791fde0238177d28d5392c167b0bf1cdbfd10b 100644
+--- a/src/mock.rs
++++ b/src/mock.rs
+@@ -36,7 +36,6 @@ use sp_runtime::{
+ 	traits::{BlakeTwo256, ConstU32, IdentityLookup},
+ 	BuildStorage,
+ };
+-use xcm_primitives::AccountIdAssetIdConversion;
+ 
+ pub type AccountId = MockAccount;
+ pub type AssetId = u128;
