@@ -82,7 +82,7 @@ pub type VitreusPrecompiles<R> = PrecompileSetBuilder<
 >;
 
 pub mod assets {
-    use crate::{AccountId, AssetId, Runtime};
+    use crate::{AccountId, AssetId, Runtime, VNRG};
     use alloc::vec::Vec;
     use frame_support::traits::Defensive;
     use pallet_evm_precompileset_assets_erc20::AccountIdAssetIdConversion;
@@ -92,12 +92,19 @@ pub mod assets {
     const ASSET_PRECOMPILE_SUFFIX: [u8; 16] =
         hex_literal::hex!("000000000000000000000000 0120 0000");
 
-    /// An asset's ERC-20 precompile address, or `None` for an id beyond `u32`.
+    /// An asset's ERC-20 precompile address, or `None` for VNRG and for an id beyond `u32`.
     ///
     /// The address follows pallet-revive's layout of a precompile set, with the asset id in the
     /// first 4 bytes and the set's prefix 0x0120 in bytes 16 and 17. Asset Hub uses the same
     /// prefix for its trust-backed assets.
+    ///
+    /// VNRG has none because it is the EVM's native currency, and an ERC-20 for it would be a
+    /// second way to spend the balance that pays for gas.
     pub fn asset_precompile_address(asset_id: AssetId) -> Option<H160> {
+        if asset_id == VNRG::get() {
+            return None;
+        }
+
         let mut address = [0u8; 20];
         address[..4].copy_from_slice(&u32::try_from(asset_id).ok()?.to_be_bytes());
         address[4..].copy_from_slice(&ASSET_PRECOMPILE_SUFFIX);
@@ -107,8 +114,10 @@ pub mod assets {
     impl AccountIdAssetIdConversion<AccountId, AssetId> for Runtime {
         fn account_to_asset_id(account: AccountId) -> Option<(Vec<u8>, AssetId)> {
             let [a, b, c, d, suffix @ ..] = account.0;
-            if suffix == ASSET_PRECOMPILE_SUFFIX {
-                Some((suffix.to_vec(), u32::from_be_bytes([a, b, c, d]).into()))
+            let asset_id = u32::from_be_bytes([a, b, c, d]).into();
+
+            if suffix == ASSET_PRECOMPILE_SUFFIX && asset_id != VNRG::get() {
+                Some((suffix.to_vec(), asset_id))
             } else {
                 None
             }

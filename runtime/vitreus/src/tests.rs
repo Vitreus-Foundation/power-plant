@@ -2258,6 +2258,14 @@ mod precompiles {
     }
 
     #[test]
+    fn vnrg_has_no_asset_precompile() {
+        let address = H160(hex_literal::hex!("0000000000000000000000000000000001200000"));
+
+        assert_eq!(asset_precompile_address(VNRG::get()), None);
+        assert_eq!(asset_of(address), None);
+    }
+
+    #[test]
     fn address_off_asset_layout_maps_to_no_asset() {
         let address = asset_precompile_address(LNRG::get()).unwrap();
 
