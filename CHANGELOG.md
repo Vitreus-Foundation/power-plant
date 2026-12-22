@@ -7,7 +7,7 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
-## [217] - 2026-12-19
+## [217] - 2026-12-22
 
 ### Added
 
@@ -22,13 +22,12 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 - Upgrade the runtime to Polkadot SDK stable2512 and Frontier stable2512
 - Move the EVM version from Shanghai to Cancun
 - Require the new `authorization_list` argument in `call`, `create` and `create2` of `pallet-evm`
-- Update runtime APIs to `EthereumRuntimeRPCApi` v6, `BeefyApi` v6, `XcmPaymentApi` v2, `DryRunApi` v2 and `MmrApi` v3
+- Update runtime APIs to `EthereumRuntimeRPCApi` v6, `BeefyApi` v6, `XcmPaymentApi` v2, `DryRunApi` v2, `MmrApi` v3 and `ParachainHost` v15
 - Move the `pallet-energy-generation` stake from locked to reserved balance, leaving the existential deposit free
 - Let voters in `pallet-democracy` and `pallet-elections-phragmen` vote with their total balance, not only the free one
-- Update `pallet-vitreus-dex`, `pallet-launchpad` and `pallet-launch-treasury`, on testnet
-- Update the `ParachainHost` runtime API to v15
 - Make `pallet-assets` reject asset ids above `u32::MAX`
-- Give new `pallet-launchpad` tokens ids from 2^31 to `u32::MAX`, on testnet
+- Make `pallet-launchpad` create tokens with ids from 2^31 to `u32::MAX`, on testnet
+- Update `pallet-vitreus-dex`, `pallet-launchpad` and `pallet-launch-treasury`, on testnet
 
 ### Removed
 
@@ -36,9 +35,9 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 
 ### Fixed
 
+- Fix `pallet-energy-fee` so that signed EVM calls from accounts without VNRG no longer fail
 - Make `pallet-energy-generation` send unpaid offence reporter rewards to the Treasury instead of burning them
 - Return the bonds of unapproved `pallet-treasury` spend proposals and remove the proposals
-- Fix `pallet-energy-fee` so that signed EVM calls from accounts without VNRG no longer fail
 
 ## [216] - 2026-11-19
 

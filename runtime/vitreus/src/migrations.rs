@@ -16,7 +16,7 @@ pub type V0217 = (
     >,
     parachains_scheduler::migration::MigrateV2ToV3<Runtime>,
     parachains_shared::migration::MigrateToV1<Runtime>,
-    UnreleasedLaunchpad,
+    V0217Launchpad,
 );
 
 pub type Unreleased = ();
@@ -27,9 +27,9 @@ parameter_types! {
 }
 
 #[cfg(feature = "mainnet-runtime")]
-pub type UnreleasedLaunchpad = ();
+pub type V0217Launchpad = ();
 #[cfg(feature = "testnet-runtime")]
-pub type UnreleasedLaunchpad = (
+pub type V0217Launchpad = (
     pallet_vitreus_dex::migrations::v7::MigrateToV7<Runtime>,
     pallet_vitreus_dex::migrations::EndowFeeEscrow<Runtime, xcm_config::TreasuryAccount>,
     launchpad_asset_cursor::ResetLaunchpadAssetCursor,
