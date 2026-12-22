@@ -2207,3 +2207,34 @@ mod launchpad_free_trades {
         });
     }
 }
+
+mod assets {
+    use super::*;
+    use frame_support::{assert_noop, assert_ok};
+
+    #[test]
+    fn asset_ids_above_u32_are_rejected() {
+        new_test_ext().execute_with(|| {
+            let largest = AssetId::from(u32::MAX);
+            assert_ok!(Assets::force_create(
+                RuntimeOrigin::root(),
+                largest.into(),
+                alith(),
+                false,
+                1
+            ));
+            assert!(Assets::asset_exists(largest));
+
+            assert_noop!(
+                Assets::force_create(
+                    RuntimeOrigin::root(),
+                    (largest + 1).into(),
+                    alith(),
+                    false,
+                    1
+                ),
+                pallet_assets::Error::<Runtime>::CallbackFailed
+            );
+        });
+    }
+}
