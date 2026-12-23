@@ -5,7 +5,7 @@
 //! [`DEV_RUNTIME_PRESET`] by default.
 
 use crate::{
-    areas::TreasuryPalletId, opaque::SessionKeys, vtrs, AccountId, AssetsConfig, BabeConfig,
+    areas::TreasuryPalletId, opaque::SessionKeys, vnrg, vtrs, AccountId, AssetsConfig, BabeConfig,
     Balance, BalancesConfig, ConfigurationConfig, CouncilConfig, DynamicEnergyConfig,
     EVMChainIdConfig, EnergyBrokerConfig, EnergyGenerationConfig, ImOnlineId, NacManagingConfig,
     PrivilegesConfig, ReputationConfig, ReputationPoint, RuntimeGenesisConfig, SessionConfig,
@@ -27,17 +27,6 @@ use sp_genesis_builder::{PresetId, DEV_RUNTIME_PRESET, LOCAL_TESTNET_RUNTIME_PRE
 use sp_runtime::{traits::AccountIdConversion, Perbill};
 
 pub const DEVNET_RUNTIME_PRESET: &str = "devnet";
-
-const INITIAL_ENERGY_BALANCE: Balance = 100_000_000_000_000_000_000u128;
-
-/// Min validator stake for user who has NAC level = 1.
-const MIN_COMMON_VALIDATOR_BOND: Balance = 1_000_000 * vtrs::UNITS;
-
-/// Min validator stake for user who has NAC level > 1.
-const MIN_TRUST_VALIDATOR_BOND: Balance = 1 * vtrs::UNITS;
-
-const MIN_COOPERATOR_BOND: Balance = 1_000_000_000_000_000_000;
-const ENERGY_PER_STAKE_CURRENCY: Balance = 19_909_091_036_891;
 
 pub fn preset_names() -> Vec<PresetId> {
     vec![
@@ -160,7 +149,7 @@ fn dev_chain_genesis(
             ],
             accounts: endowed_accounts
                 .iter()
-                .map(|account| (VNRG::get(), *account, INITIAL_ENERGY_BALANCE))
+                .map(|account| (VNRG::get(), *account, 100 * vnrg::UNITS))
                 .collect::<Vec<_>>(),
         },
         reputation: ReputationConfig {
@@ -198,11 +187,11 @@ fn dev_chain_genesis(
             minimum_validator_count: validators.len() as u32,
             invulnerables: validators.iter().map(|x| x.0).collect::<Vec<_>>(),
             slash_reward_fraction: Perbill::from_percent(10),
-            min_cooperator_bond: MIN_COOPERATOR_BOND,
-            min_common_validator_bond: MIN_COMMON_VALIDATOR_BOND,
-            min_trust_validator_bond: MIN_TRUST_VALIDATOR_BOND,
+            min_cooperator_bond: vtrs::UNITS,
+            min_common_validator_bond: 1_000_000 * vtrs::UNITS,
+            min_trust_validator_bond: vtrs::UNITS,
             stakers,
-            energy_per_stake_currency: ENERGY_PER_STAKE_CURRENCY,
+            energy_per_stake_currency: 19_909_091_036_891,
             block_authoring_reward: ReputationPoint(24),
         },
         configuration: ConfigurationConfig { config: default_parachains_host_configuration() },
