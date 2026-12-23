@@ -487,12 +487,6 @@ pub mod pallet {
     #[pallet::getter(fn slash_reward_fraction)]
     pub type SlashRewardFraction<T> = StorageValue<_, Perbill, ValueQuery>;
 
-    /// The amount of currency given to reporters of a slash event which was
-    /// canceled by extraordinary circumstances (e.g. governance).
-    #[pallet::storage]
-    #[pallet::getter(fn canceled_payout)]
-    pub type CanceledSlashPayout<T: Config> = StorageValue<_, StakeOf<T>, ValueQuery>;
-
     /// All unapplied slashes that are queued for later.
     #[pallet::storage]
     #[pallet::unbounded]
@@ -597,7 +591,6 @@ pub mod pallet {
         pub invulnerables: Vec<T::AccountId>,
         pub force_era: Forcing,
         pub slash_reward_fraction: Perbill,
-        pub canceled_payout: StakeOf<T>,
         #[allow(clippy::type_complexity)]
         pub stakers: Vec<(
             T::AccountId,
@@ -623,7 +616,6 @@ pub mod pallet {
             MinimumValidatorCount::<T>::put(self.minimum_validator_count);
             Invulnerables::<T>::put(&self.invulnerables);
             ForceEra::<T>::put(self.force_era);
-            CanceledSlashPayout::<T>::put(self.canceled_payout);
             SlashRewardFraction::<T>::put(self.slash_reward_fraction);
             MinCooperatorBond::<T>::put(self.min_cooperator_bond);
             CurrentEnergyPerStakeCurrency::<T>::put(self.energy_per_stake_currency);
