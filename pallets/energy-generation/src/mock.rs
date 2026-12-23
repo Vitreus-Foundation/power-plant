@@ -1,29 +1,24 @@
 //! Test utilities
 
-#![allow(unused_imports)]
-
 use crate::{self as pallet_energy_generation, *};
 use frame_support::weights::Weight;
 use frame_support::{
     assert_ok, derive_impl, ord_parameter_types, parameter_types,
-    storage::{types::ValueQuery, StorageValue},
+    storage::types::ValueQuery,
     traits::{
-        AsEnsureOriginWithArg, ConstU128, ConstU32, ConstU64, Currency, EitherOfDiverse,
-        FindAuthor, Get, Hooks, Imbalance, OnUnbalanced, OneSessionHandler,
+        AsEnsureOriginWithArg, ConstU32, ConstU64, Currency, EitherOfDiverse, FindAuthor, Get,
+        Hooks, Imbalance, OnUnbalanced, OneSessionHandler,
     },
     weights::constants::RocksDbWeight,
     Twox64Concat,
 };
 use frame_system::{EnsureRoot, EnsureSigned, EnsureSignedBy};
-use pallet_reputation::{
-    ReputationPoint, ReputationRecord, ReputationTier, RANKS_PER_TIER, REPUTATION_POINTS_PER_BLOCK,
-};
+use pallet_reputation::{ReputationPoint, ReputationRecord, ReputationTier};
 use parity_scale_codec::Compact;
-use sp_core::H256;
 use sp_runtime::{
-    testing::{Header, TestSignature, UintAuthorityId},
-    traits::{Dispatchable, IdentifyAccount, IdentityLookup, Verify, Zero},
-    BuildStorage, FixedPointNumber, FixedU64, MultiSignature, Percent,
+    testing::UintAuthorityId,
+    traits::{IdentityLookup, Zero},
+    BuildStorage, FixedPointNumber, FixedU64,
 };
 use sp_staking::offence::{OffenceDetails, OnOffenceHandler};
 use sp_std::vec;
@@ -207,7 +202,6 @@ impl pallet_timestamp::Config for Test {
 
 parameter_types! {
     pub const BondingDuration: EraIndex = 3;
-    pub const OffendingValidatorsThreshold: Perbill = Perbill::from_percent(75);
 }
 
 parameter_types! {
@@ -232,7 +226,6 @@ parameter_types! {
     pub static MaxUnlockingChunks: u32 = 32;
     pub static RewardOnUnbalanceWasCalled: bool = false;
     pub static LedgerSlashPerEra: (StakeOf<Test>, BTreeMap<EraIndex, StakeOf<Test>>) = (Zero::zero(), BTreeMap::new());
-    pub static MaxWinners: u32 = 100;
     pub static ValidatorReputationTier: ReputationTier = ReputationTier::Vanguard(1);
     pub static CollaborativeValidatorReputationTier: ReputationTier = ReputationTier::Trailblazer(1);
 }
@@ -913,26 +906,6 @@ pub(crate) fn make_all_reward_payment(era: EraIndex) {
         let ledger = <Ledger<Test>>::get(validator_controller).unwrap();
         assert_ok!(PowerPlant::payout_stakers(RuntimeOrigin::signed(1337), ledger.stash, era));
     }
-}
-
-#[macro_export]
-macro_rules! assert_session_era {
-    ($session:expr, $era:expr) => {
-        assert_eq!(
-            Session::current_index(),
-            $session,
-            "wrong session {} != {}",
-            Session::current_index(),
-            $session,
-        );
-        assert_eq!(
-            Staking::current_era().unwrap(),
-            $era,
-            "wrong current era {} != {}",
-            Staking::current_era().unwrap(),
-            $era,
-        );
-    };
 }
 
 pub(crate) fn staking_events() -> Vec<crate::Event<Test>> {
