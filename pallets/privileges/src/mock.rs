@@ -18,7 +18,6 @@ use pallet_reputation::{ReputationPoint, ReputationRecord, ReputationTier};
 use parity_scale_codec::Compact;
 use sp_io::hashing::keccak_256;
 use sp_runtime::{
-    curve::PiecewiseLinear,
     testing::{TestSignature, UintAuthorityId},
     traits::{Identity, IdentityLookup, Zero},
     BuildStorage,
@@ -325,20 +324,8 @@ impl pallet_claiming::Config for Test {
     type WeightInfo = ();
 }
 
-pallet_staking_reward_curve::build! {
-    const I_NPOS: PiecewiseLinear<'static> = curve!(
-        min_inflation: 0_025_000,
-        max_inflation: 0_100_000,
-        ideal_stake: 0_500_000,
-        falloff: 0_050_000,
-        max_piece_count: 40,
-        test_precision: 0_005_000,
-    );
-}
-
 parameter_types! {
     pub const BondingDuration: EraIndex = 3;
-    pub const RewardCurve: &'static PiecewiseLinear<'static> = &I_NPOS;
     pub const OffendingValidatorsThreshold: Perbill = Perbill::from_percent(75);
 }
 

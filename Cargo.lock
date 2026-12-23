@@ -7870,7 +7870,6 @@ dependencies = [
  "pallet-balances",
  "pallet-reputation",
  "pallet-session",
- "pallet-staking-reward-curve",
  "pallet-timestamp",
  "parity-scale-codec",
  "rand_chacha 0.2.2",
@@ -8442,7 +8441,6 @@ dependencies = [
  "pallet-nfts",
  "pallet-reputation",
  "pallet-session",
- "pallet-staking-reward-curve",
  "pallet-timestamp",
  "pallet-vesting",
  "parity-scale-codec",
@@ -8709,17 +8707,6 @@ dependencies = [
  "staging-xcm",
  "staging-xcm-builder",
  "staging-xcm-executor",
-]
-
-[[package]]
-name = "pallet-staking-reward-curve"
-version = "12.0.0"
-source = "git+https://github.com/paritytech/polkadot-sdk?branch=stable2512#e1f0f7a3eabaf4bbfcdb6bf8de98de799bd192b8"
-dependencies = [
- "proc-macro-crate 3.5.0",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
 ]
 
 [[package]]

@@ -135,7 +135,6 @@ pub(crate) mod mock;
 mod tests;
 
 pub(crate) mod asset;
-pub mod inflation;
 pub mod migrations;
 pub mod slashing;
 pub mod weights;
