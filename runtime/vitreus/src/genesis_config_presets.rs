@@ -12,8 +12,6 @@ use crate::{
     SessionConfig, StakerStatus, SudoConfig, TechnicalCommitteeConfig, BABE_GENESIS_EPOCH_CONFIG,
     COLLABORATIVE_VALIDATOR_REPUTATION_THRESHOLD, LNRG, SNRG, VNRG,
 };
-#[cfg(not(feature = "std"))]
-use alloc::format;
 use alloc::{vec, vec::Vec};
 use frame_support::build_struct_json_patch;
 use hex_literal::hex;
@@ -101,17 +99,15 @@ fn devnet_genesis() -> serde_json::Value {
 }
 
 fn dev_chain_genesis(
-    validators: Vec<(AccountId, AccountId, SessionKeys)>,
+    validators: Vec<(AccountId, SessionKeys)>,
     chain_id: u64,
 ) -> serde_json::Value {
     let root_key = alith();
     let mut endowed_accounts =
         vec![alith(), baltathar(), charleth(), dorothy(), ethan(), faith(), goliath(), treasury()];
-    for (stash, controller, _) in &validators {
-        for account in [stash, controller] {
-            if !endowed_accounts.contains(account) {
-                endowed_accounts.push(*account);
-            }
+    for (stash, _) in &validators {
+        if !endowed_accounts.contains(stash) {
+            endowed_accounts.push(*stash);
         }
     }
 
@@ -122,7 +118,7 @@ fn dev_chain_genesis(
     let broker = EnergyBroker::account_id();
     let stakers = validators
         .iter()
-        .map(|(stash, controller, _)| (*stash, *controller, STASH, StakerStatus::Validator))
+        .map(|(stash, _)| (*stash, *stash, STASH, StakerStatus::Validator))
         .collect::<Vec<_>>();
 
     build_struct_json_patch!(RuntimeGenesisConfig {
@@ -158,14 +154,9 @@ fn dev_chain_genesis(
                 .collect::<Vec<_>>(),
         },
         reputation: ReputationConfig {
-            accounts: stakers
+            accounts: validators
                 .iter()
-                .flat_map(|x| {
-                    [
-                        (x.0, COLLABORATIVE_VALIDATOR_REPUTATION_THRESHOLD.into()),
-                        (x.1, COLLABORATIVE_VALIDATOR_REPUTATION_THRESHOLD.into()),
-                    ]
-                })
+                .map(|(stash, _)| (*stash, COLLABORATIVE_VALIDATOR_REPUTATION_THRESHOLD.into()))
                 .collect::<Vec<_>>(),
         },
         nac_managing: NacManagingConfig {
@@ -176,7 +167,7 @@ fn dev_chain_genesis(
         session: SessionConfig {
             keys: validators
                 .iter()
-                .map(|(stash, controller, keys)| (*controller, *stash, keys.clone()))
+                .map(|(stash, keys)| (*stash, *stash, keys.clone()))
                 .collect::<Vec<_>>(),
         },
         technical_committee: TechnicalCommitteeConfig {
@@ -204,10 +195,9 @@ fn dev_chain_genesis(
     })
 }
 
-/// The stash, controller and session keys of a validator, all derived from `seed`.
-fn authority_keys_from_seed(seed: &str) -> (AccountId, AccountId, SessionKeys) {
+/// The stash and session keys of a validator, all derived from `seed`.
+fn authority_keys_from_seed(seed: &str) -> (AccountId, SessionKeys) {
     (
-        get_public_from_string_or_panic::<ecdsa::Public>(&format!("{seed}//stash")).into(),
         get_public_from_string_or_panic::<ecdsa::Public>(seed).into(),
         SessionKeys {
             grandpa: get_public_from_string_or_panic::<GrandpaId>(seed),
