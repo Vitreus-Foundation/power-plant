@@ -295,10 +295,6 @@ pub mod pallet {
     #[pallet::storage]
     pub type MinTrustValidatorBond<T: Config> = StorageValue<_, StakeOf<T>, ValueQuery>;
 
-    /// The minimum active cooperator stake of the last successful election.
-    #[pallet::storage]
-    pub type MinimumActiveStake<T> = StorageValue<_, StakeOf<T>, ValueQuery>;
-
     /// The minimum amount of commission that validators can set.
     ///
     /// If set to `0`, no limit exists.
