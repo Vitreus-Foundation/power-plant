@@ -229,37 +229,48 @@ fn authority_keys_from_seed(seed: &str) -> (AccountId, AccountId, SessionKeys) {
 fn default_parachains_host_configuration(
 ) -> polkadot_runtime_parachains::configuration::HostConfiguration<polkadot_primitives::BlockNumber>
 {
-    use polkadot_primitives::{SchedulerParams, MAX_CODE_SIZE, MAX_POV_SIZE};
+    use polkadot_primitives::{node_features::FeatureIndex, NodeFeatures, SchedulerParams};
 
     polkadot_runtime_parachains::configuration::HostConfiguration {
-        validation_upgrade_cooldown: 2u32,
-        validation_upgrade_delay: 2,
+        validation_upgrade_cooldown: 2,
         code_retention_period: 1200,
-        max_code_size: MAX_CODE_SIZE,
-        max_pov_size: MAX_POV_SIZE,
+        // Not `MAX_POV_SIZE`: dev chains keep the PoV limit of the live networks.
+        max_pov_size: 5 * 1024 * 1024,
         max_head_data_size: 32 * 1024,
         max_upward_queue_count: 8,
         max_upward_queue_size: 1024 * 1024,
-        max_downward_message_size: 1024 * 1024,
+        max_downward_message_size: 50 * 1024,
         max_upward_message_size: 50 * 1024,
         max_upward_message_num_per_candidate: 5,
-        hrmp_sender_deposit: 0,
-        hrmp_recipient_deposit: 0,
         hrmp_channel_max_capacity: 8,
         hrmp_channel_max_total_size: 8 * 1024,
         hrmp_max_parachain_inbound_channels: 4,
         hrmp_channel_max_message_size: 1024 * 1024,
         hrmp_max_parachain_outbound_channels: 4,
         hrmp_max_message_num_per_candidate: 5,
-        dispute_period: 6,
+        dispute_post_conclusion_acceptance_period: 600,
         no_show_slots: 2,
         n_delay_tranches: 25,
         needed_approvals: 2,
         relay_vrf_modulo_samples: 2,
-        zeroth_delay_tranche_width: 0,
         minimum_validation_upgrade_delay: 5,
-        // No core serves the on-demand pool, so orders would be paid for and never served.
-        scheduler_params: SchedulerParams { on_demand_queue_max_size: 0, ..Default::default() },
+        node_features: NodeFeatures::from_element(
+            (1u8 << (FeatureIndex::EnableAssignmentsV2 as usize))
+                | (1u8 << (FeatureIndex::ElasticScalingMVP as usize)),
+        ),
+        scheduler_params: SchedulerParams {
+            group_rotation_frequency: 20,
+            paras_availability_period: 4,
+            lookahead: 3,
+            // No core serves the on-demand pool, so orders would be paid for and never served.
+            on_demand_queue_max_size: 0,
+            ..Default::default()
+        },
         ..Default::default()
     }
+}
+
+#[test]
+fn default_parachains_host_configuration_is_consistent() {
+    default_parachains_host_configuration().panic_if_not_consistent();
 }
