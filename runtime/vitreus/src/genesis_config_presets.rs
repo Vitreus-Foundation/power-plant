@@ -7,9 +7,9 @@
 use crate::{
     areas::TreasuryPalletId, opaque::SessionKeys, vnrg, vtrs, AccountId, AssetsConfig, BabeConfig,
     Balance, BalancesConfig, ConfigurationConfig, CouncilConfig, DynamicEnergyConfig,
-    EVMChainIdConfig, EnergyBrokerConfig, EnergyGenerationConfig, ImOnlineId, NacManagingConfig,
-    PrivilegesConfig, ReputationConfig, ReputationPoint, RuntimeGenesisConfig, SessionConfig,
-    StakerStatus, SudoConfig, TechnicalCommitteeConfig, BABE_GENESIS_EPOCH_CONFIG,
+    EVMChainIdConfig, EnergyBroker, EnergyBrokerConfig, EnergyGenerationConfig, ImOnlineId,
+    NacManagingConfig, PrivilegesConfig, ReputationConfig, ReputationPoint, RuntimeGenesisConfig,
+    SessionConfig, StakerStatus, SudoConfig, TechnicalCommitteeConfig, BABE_GENESIS_EPOCH_CONFIG,
     COLLABORATIVE_VALIDATOR_REPUTATION_THRESHOLD, LNRG, SNRG, VNRG,
 };
 #[cfg(not(feature = "std"))]
@@ -117,6 +117,9 @@ fn dev_chain_genesis(
 
     const ENDOWMENT: Balance = 1_000_000 * vtrs::UNITS;
     const STASH: Balance = ENDOWMENT / 1_000_000;
+    const BROKER_ENERGY_CAPACITY: Balance = vnrg::UNITS / 1_000;
+
+    let broker = EnergyBroker::account_id();
     let stakers = validators
         .iter()
         .map(|(stash, controller, _)| (*stash, *controller, STASH, StakerStatus::Validator))
@@ -127,6 +130,7 @@ fn dev_chain_genesis(
         balances: BalancesConfig {
             balances: endowed_accounts
                 .iter()
+                .chain([&broker])
                 .map(|account| (*account, ENDOWMENT))
                 .collect::<Vec<_>>(),
         },
@@ -135,7 +139,7 @@ fn dev_chain_genesis(
             members: endowed_accounts.iter().cloned().take(3).collect::<Vec<_>>()
         },
         evm_chain_id: EVMChainIdConfig { chain_id },
-        energy_broker: EnergyBrokerConfig { energy_capacity: Some(1_000_000_000_000) },
+        energy_broker: EnergyBrokerConfig { energy_capacity: Some(BROKER_ENERGY_CAPACITY) },
         assets: AssetsConfig {
             assets: vec![
                 (VNRG::get(), root_key, false, 1),
@@ -150,6 +154,7 @@ fn dev_chain_genesis(
             accounts: endowed_accounts
                 .iter()
                 .map(|account| (VNRG::get(), *account, 100 * vnrg::UNITS))
+                .chain([(VNRG::get(), broker, BROKER_ENERGY_CAPACITY)])
                 .collect::<Vec<_>>(),
         },
         reputation: ReputationConfig {
@@ -179,8 +184,9 @@ fn dev_chain_genesis(
         },
         dynamic_energy: DynamicEnergyConfig {
             energy_burn: 10_000_000_000,
-            energy_sale: 10_000_000_000,
-            total_stake: stakers.iter().map(|x| x.2).sum(),
+            // These values set the exchange rate to 2 gVolt per VTRS on the testnet runtime.
+            energy_sale: 200_000_000,
+            total_stake: 52_596 * vtrs::UNITS,
         },
         energy_generation: EnergyGenerationConfig {
             validator_count: 125,
