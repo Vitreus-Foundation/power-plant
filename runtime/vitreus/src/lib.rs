@@ -60,7 +60,6 @@ use sp_core::{
 };
 use sp_runtime::traits::{AccountIdConversion, Convert, ConvertInto, Keccak256, One, Zero};
 use sp_runtime::{
-    curve::PiecewiseLinear,
     generic, impl_opaque_keys,
     traits::{
         BlakeTwo256, Block as BlockT, DispatchInfoOf, Dispatchable, ExtrinsicCall, Get,
@@ -575,17 +574,6 @@ impl pallet_reputation::Config for Runtime {
 
 use pallet_energy_generation::StashOf;
 
-pallet_staking_reward_curve::build! {
-    const I_NPOS: PiecewiseLinear<'static> = curve!(
-        min_inflation: 0_025_000,
-        max_inflation: 0_100_000,
-        ideal_stake: 0_500_000,
-        falloff: 0_050_000,
-        max_piece_count: 40,
-        test_precision: 0_005_000,
-    );
-}
-
 impl pallet_session::Config for Runtime {
     type RuntimeEvent = RuntimeEvent;
     type ValidatorId = AccountId;
@@ -745,23 +733,16 @@ pub const COLLABORATIVE_VALIDATOR_REPUTATION_THRESHOLD: ReputationPoint =
     ReputationPoint::new(REPUTATION_POINTS_PER_DAY.0 * 30);
 
 parameter_types! {
-    pub const RewardCurve: &'static PiecewiseLinear<'static> = &I_NPOS;
     pub const SessionsPerEra: SessionIndex = prod_or_fast!(4, 1);
     pub const BondingDuration: EraIndex = prod_or_fast!(42, 5);
     pub const SlashDeferDuration: EraIndex = prod_or_fast!(36, 0);
-    pub const Period: BlockNumber = 5;
-    pub const Offset: BlockNumber = 0;
     pub const MaxCooperations: u32 = 16;
     pub const HistoryDepth: u32 = 84;
     pub const MaxUnlockingChunks: u32 = 64;
-    pub const RewardOnUnbalanceWasCalled: bool = false;
-    pub const MaxWinners: u32 = 100;
     // it takes a month to become a validator from 0
     pub const ValidatorReputationTier: ReputationTier = ReputationTier::Vanguard(1);
     // it takes a month to become a collaborative validator from 0
     pub const CollaborativeValidatorReputationTier: ReputationTier = ReputationTier::Vanguard(1);
-    pub const RewardRemainderUnbalanced: u128 = 0;
-    pub const OffendingValidatorsThreshold: Perbill = Perbill::from_percent(17);
 }
 
 pub struct ReputationExposureMultiplier;

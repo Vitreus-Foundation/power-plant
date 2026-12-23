@@ -16464,7 +16464,6 @@ dependencies = [
  "pallet-scheduler",
  "pallet-session",
  "pallet-simple-vesting",
- "pallet-staking-reward-curve",
  "pallet-sudo",
  "pallet-timestamp",
  "pallet-transaction-payment",
