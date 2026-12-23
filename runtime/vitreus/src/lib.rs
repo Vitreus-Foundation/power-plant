@@ -153,6 +153,7 @@ pub use areas::{deposit, CouncilCollective, TechnicalCollective};
 
 pub mod areas;
 mod energy;
+mod identity;
 pub mod migrations;
 mod precompiles;
 mod weights;
@@ -1422,7 +1423,8 @@ impl CustomFee<RuntimeCall, DispatchInfoOf<RuntimeCall>, Balance, GetConstantEne
             | RuntimeCall::Multisig(..)
             | RuntimeCall::Proxy(..)
             | RuntimeCall::Reputation(..)
-            | RuntimeCall::OnDemandAssignmentProvider(..) => CallFee::Regular(Self::custom_fee()),
+            | RuntimeCall::OnDemandAssignmentProvider(..)
+            | RuntimeCall::Identity(..) => CallFee::Regular(Self::custom_fee()),
 
             // Experimental pallets, testnet only.
             #[cfg(feature = "testnet-runtime")]
@@ -2151,6 +2153,7 @@ construct_runtime!(
         Vesting: pallet_vesting = 23,
         SimpleVesting: pallet_simple_vesting = 24,
         Kickstart: pallet_claiming::<Instance1> = 27,
+        Identity: pallet_identity = 28,
 
         // Authorship must be before session in order to note author in the correct session and era
         // for im-online and staking.
@@ -2446,6 +2449,7 @@ mod benches {
         [polkadot_runtime_parachains::assigner_on_demand, OnDemandAssignmentProvider]
         // `request_revenue_at` fails while `SendXcm` is `()`: benchmark the other calls only.
         [polkadot_runtime_parachains::coretime, Coretime]
+        [pallet_identity, Identity]
     );
 }
 
@@ -2459,6 +2463,7 @@ mod benches {
         [polkadot_runtime_parachains::assigner_on_demand, OnDemandAssignmentProvider]
         // `request_revenue_at` fails while `SendXcm` is `()`: benchmark the other calls only.
         [polkadot_runtime_parachains::coretime, Coretime]
+        [pallet_identity, Identity]
         [pallet_vitreus_dex, VitreusDex]
         [pallet_launchpad, Launchpad]
         [pallet_launch_treasury, LaunchTreasury]

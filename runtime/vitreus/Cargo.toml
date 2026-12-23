@@ -9,6 +9,7 @@ repository = { workspace = true }
 targets = ["x86_64-unknown-linux-gnu"]
 
 [dependencies]
+enumflags2 = { workspace = true }
 ethereum = { workspace = true }
 hex-literal = { workspace = true }
 log = { workspace = true }
@@ -72,6 +73,7 @@ pallet-collective = { workspace = true }
 pallet-democracy = { workspace = true }
 pallet-elections-phragmen = { workspace = true }
 pallet-grandpa = { workspace = true }
+pallet-identity = { workspace = true }
 pallet-im-online = { workspace = true }
 pallet-membership = { workspace = true }
 pallet-message-queue = { workspace = true }
@@ -188,6 +190,7 @@ try-runtime = [
     "pallet-faucet/try-runtime",
     "pallet-grandpa/try-runtime",
     "pallet-hotfix-sufficients/try-runtime",
+    "pallet-identity/try-runtime",
     "pallet-im-online/try-runtime",
     "pallet-launch-treasury/try-runtime",
     "pallet-launchpad/try-runtime",
@@ -220,6 +223,7 @@ try-runtime = [
 ]
 fast-runtime = []
 std = [
+    "enumflags2/std",
     "ethereum/std",
     "log/std",
     "num_enum/std",
@@ -278,6 +282,7 @@ std = [
     "pallet-democracy/std",
     "pallet-elections-phragmen/std",
     "pallet-grandpa/std",
+    "pallet-identity/std",
     "pallet-im-online/std",
     "pallet-membership/std",
     "pallet-message-queue/std",
@@ -366,6 +371,7 @@ runtime-benchmarks = [
     "pallet-faucet/runtime-benchmarks",
     "pallet-grandpa/runtime-benchmarks",
     "pallet-hotfix-sufficients/runtime-benchmarks",
+    "pallet-identity/runtime-benchmarks",
     "pallet-im-online/runtime-benchmarks",
     "pallet-launch-treasury/runtime-benchmarks",
     "pallet-launchpad/runtime-benchmarks",
