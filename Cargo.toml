@@ -105,6 +105,7 @@ derive_more = { version = "0.99.17", default-features = false }
 fatality = { version = "0.1.1" }
 futures = { version = "0.3.21", default-features = false }
 gum =  { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", package = "tracing-gum", default-features = false }
+enumflags2 = { version = "0.7.11" }
 ethereum = { version = "0.18.2", default-features = false }
 ethereum-types = { version = "0.15", default-features = false }
 hex-literal = { version = "0.4.1" }
@@ -261,6 +262,7 @@ pallet-collective = { git = "https://github.com/paritytech/polkadot-sdk", branch
 pallet-democracy = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 pallet-elections-phragmen = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 pallet-grandpa = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
+pallet-identity = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 pallet-im-online = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 pallet-membership = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 pallet-message-queue = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }

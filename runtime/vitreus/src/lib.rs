@@ -153,6 +153,7 @@ pub use areas::{deposit, CouncilCollective, TechnicalCollective};
 
 pub mod areas;
 mod energy;
+mod identity;
 pub mod migrations;
 mod precompiles;
 mod weights;
