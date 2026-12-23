@@ -7,6 +7,10 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+### Added
+
+- Add `pallet-identity` for on-chain names, with the identity fields of the People chains
+
 ## [217] - 2026-12-22
 
 ### Added
