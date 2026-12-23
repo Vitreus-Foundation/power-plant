@@ -890,20 +890,6 @@ impl<T: Config> Pallet<T> {
         Self::deposit_event(Event::<T>::ForceEra { mode });
     }
 
-    #[cfg(feature = "runtime-benchmarks")]
-    pub fn add_era_stakers(
-        current_era: EraIndex,
-        stash: T::AccountId,
-        exposure: Exposure<T::AccountId, StakeOf<T>>,
-    ) {
-        <ErasStakers<T>>::insert(current_era, &stash, &exposure);
-    }
-
-    #[cfg(feature = "runtime-benchmarks")]
-    pub fn set_slash_reward_fraction(fraction: Perbill) {
-        SlashRewardFraction::<T>::put(fraction);
-    }
-
     /// This function will add a cooperator to the `Cooperators` and `Collaborations`.
     ///
     /// If the cooperator already exists, their cooperations will be updated.
