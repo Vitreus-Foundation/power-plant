@@ -737,8 +737,6 @@ pub mod pallet {
         AlreadyPaired,
         /// Targets cannot be empty.
         EmptyTargets,
-        /// Duplicate index.
-        DuplicateIndex,
         /// Slash record index out of bounds.
         InvalidSlashIndex,
         /// Cannot have a validator or cooperator role, with value less than the minimum defined by
@@ -755,14 +753,10 @@ pub mod pallet {
         InvalidEraToReward,
         /// Invalid era to slash.
         InvalidEraToSlash,
-        /// Invalid number of cooperations.
-        InvalidNumberOfCooperations,
         /// Items are not sorted and unique.
         NotSortedAndUnique,
         /// Rewards for this era have already been claimed for this validator.
         AlreadyClaimed,
-        /// Incorrect previous history depth input provided.
-        IncorrectHistoryDepth,
         /// Incorrect number of slashing spans provided.
         IncorrectSlashingSpans,
         /// Internal state has become somehow corrupted and the operation cannot continue.
