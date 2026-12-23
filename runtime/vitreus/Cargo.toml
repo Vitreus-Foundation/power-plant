@@ -16,6 +16,7 @@ num_enum = { workspace = true }
 parity-scale-codec = { workspace = true }
 primitive-types = { workspace = true, features = ["codec", "scale-info", "num-traits"] }
 scale-info = { workspace = true }
+serde_json = { workspace = true, features = ["alloc"] }
 static_assertions = { workspace = true }
 
 # Polkadot
@@ -226,6 +227,7 @@ std = [
     "parity-scale-codec/std",
     "primitive-types/std",
     "scale-info/std",
+    "serde_json/std",
     # Polkadot
     "polkadot-primitives/std",
     "polkadot-runtime-common/std",
