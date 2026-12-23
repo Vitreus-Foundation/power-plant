@@ -42,10 +42,9 @@ use sp_std::prelude::*;
 mod impls;
 
 use crate::{
-    asset, slashing, slashing::NegativeImbalanceOf, weights::WeightInfo, AccountIdLookupOf,
-    ActiveEraInfo, Cooperations, DisablingStrategy, EnergyDebtOf, Exposure, Forcing,
-    RewardDestination, SessionInterface, StakeNegativeImbalanceOf, StakeOf, StakingLedger,
-    UnappliedSlash, UnlockChunk, ValidatorPrefs,
+    asset, slashing, weights::WeightInfo, AccountIdLookupOf, ActiveEraInfo, Cooperations,
+    DisablingStrategy, EnergyDebtOf, Exposure, Forcing, RewardDestination, SessionInterface,
+    StakeNegativeImbalanceOf, StakeOf, StakingLedger, UnappliedSlash, UnlockChunk, ValidatorPrefs,
 };
 
 #[cfg(feature = "try-runtime")]
@@ -1019,7 +1018,7 @@ pub mod pallet {
                 };
 
                 if !slashed_stake.is_zero() {
-                    let mut slashed_imbalance = NegativeImbalanceOf::<T>::zero();
+                    let mut slashed_imbalance = StakeNegativeImbalanceOf::<T>::zero();
                     ledger.total -= slashed_stake;
                     let (imbalance, _) = Self::slash_hold(&mut ledger, slashed_stake);
                     slashed_imbalance.subsume(imbalance);
