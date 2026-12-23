@@ -23,8 +23,8 @@ use frame_support::{
     storage::bounded_btree_set::BoundedBTreeSet,
     traits::{
         fungible::{self, Inspect as _},
-        DefensiveResult, DefensiveSaturating, EnsureOrigin, EstimateNextNewSession, Get, Imbalance,
-        OnUnbalanced, TryCollect, UnixTime,
+        DefensiveResult, DefensiveSaturating, EnsureOrigin, Get, Imbalance, OnUnbalanced,
+        TryCollect, UnixTime,
     },
     weights::Weight,
 };
@@ -115,9 +115,6 @@ pub mod pallet {
         /// Energy asset ID.
         type EnergyAssetId: Get<Self::AssetId>;
 
-        /// Battery slot capacity.
-        type BatterySlotCapacity: Get<EnergyOf<Self>>;
-
         /// Time used for computing era duration.
         ///
         /// It is guaranteed to start being called from the first `on_finalize`. Thus value at
@@ -150,10 +147,6 @@ pub mod pallet {
         /// The test `reducing_history_depth_abrupt` shows this effect.
         #[pallet::constant]
         type HistoryDepth: Get<u32>;
-
-        /// Tokens have been minted and are unused for validator-reward.
-        /// See [Era payout](./index.html#era-payout).
-        type RewardRemainder: OnUnbalanced<StakeNegativeImbalanceOf<Self>>;
 
         /// The overarching hold reason.
         type RuntimeHoldReason: From<HoldReason>;
@@ -191,10 +184,6 @@ pub mod pallet {
 
         /// A type that calculates energy generation for the era that has just ended.
         type EraEnergyRateCalculator: EraEnergyRateCalculator<EnergyOf<Self>>;
-
-        /// Something that can estimate the next session change, accurately or as a best effort
-        /// guess.
-        type NextNewSession: EstimateNextNewSession<BlockNumberFor<Self>>;
 
         /// The maximum number of cooperators rewarded for each validator.
         ///

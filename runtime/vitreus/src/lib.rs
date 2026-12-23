@@ -751,7 +751,6 @@ parameter_types! {
     pub const SlashDeferDuration: EraIndex = prod_or_fast!(36, 0);
     pub const Period: BlockNumber = 5;
     pub const Offset: BlockNumber = 0;
-    pub const BatterySlotCapacity: Energy = 100_000_000_000;
     pub const MaxCooperations: u32 = 16;
     pub const HistoryDepth: u32 = 84;
     pub const MaxUnlockingChunks: u32 = 64;
@@ -812,7 +811,6 @@ type EnergyGenerationAdminOrigin = EitherOfDiverse<
 
 impl pallet_energy_generation::Config for Runtime {
     type AdminOrigin = EnergyGenerationAdminOrigin;
-    type BatterySlotCapacity = BatterySlotCapacity;
     type BenchmarkingConfig = EnergyGenerationBenchmarkConfig;
     type BondingDuration = BondingDuration;
     type CollaborativeValidatorReputationTier = CollaborativeValidatorReputationTier;
@@ -823,7 +821,6 @@ impl pallet_energy_generation::Config for Runtime {
     type MaxCooperations = MaxCooperations;
     type MaxCooperatorRewardedPerValidator = ConstU32<128>;
     type MaxUnlockingChunks = MaxUnlockingChunks;
-    type NextNewSession = Session;
     type EventListeners = ();
     // The order matters. The treasury sells what is left of the closing session's payout quota,
     // so its sale counts towards that session. The broker then updates its capacity and burns the
@@ -831,7 +828,6 @@ impl pallet_energy_generation::Config for Runtime {
     // fill after the burn and opens the next payout quota.
     type SessionChangeListeners = (TreasuryExtension, EnergyBroker, DynamicEnergy);
     type Reward = ();
-    type RewardRemainder = ResolveTo<pallet_treasury::TreasuryAccountId<Runtime>, Balances>;
     type RuntimeHoldReason = RuntimeHoldReason;
     type SessionInterface = Self;
     type SessionsPerEra = SessionsPerEra;

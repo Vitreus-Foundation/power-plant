@@ -224,19 +224,7 @@ parameter_types! {
 }
 
 parameter_types! {
-    pub static RewardRemainderUnbalanced: u128 = 0;
     pub static SlashUnbalanced: u128 = 0;
-}
-
-pub struct RewardRemainderMock;
-
-impl OnUnbalanced<StakeNegativeImbalanceOf<Test>> for RewardRemainderMock {
-    fn on_nonzero_unbalanced(amount: StakeNegativeImbalanceOf<Test>) {
-        RewardRemainderUnbalanced::mutate(|v| {
-            *v += amount.peek();
-        });
-        drop(amount);
-    }
 }
 
 pub struct SlashMock;
@@ -252,7 +240,6 @@ impl OnUnbalanced<StakeNegativeImbalanceOf<Test>> for SlashMock {
 
 parameter_types! {
     pub const VNRG: AssetId = 1;
-    pub static BatterySlotCapacity: EnergyOf<Test> = EnergyOf::<Test>::from(100_000_000_000u128);
     pub static MaxCooperations: u32 = 16;
     pub static HistoryDepth: u32 = 80;
     pub static MaxUnlockingChunks: u32 = 32;
@@ -351,7 +338,6 @@ impl vitreus_runtime_common::EraEnergyRateCalculator<u128> for MockEraEnergyRate
 
 impl pallet_energy_generation::Config for Test {
     type AdminOrigin = EnsureOneOrRoot;
-    type BatterySlotCapacity = BatterySlotCapacity;
     type BenchmarkingConfig = TestBenchmarkingConfig;
     type BondingDuration = BondingDuration;
     type CollaborativeValidatorReputationTier = CollaborativeValidatorReputationTier;
@@ -361,7 +347,6 @@ impl pallet_energy_generation::Config for Test {
     type MaxCooperations = MaxCooperations;
     type MaxCooperatorRewardedPerValidator = ConstU32<64>;
     type MaxUnlockingChunks = MaxUnlockingChunks;
-    type NextNewSession = Session;
     type EventListeners = EventListenerMock;
     type SessionChangeListeners = MockSessionChangeListener;
     type DisablingStrategy =
@@ -369,7 +354,6 @@ impl pallet_energy_generation::Config for Test {
     type ValidatorExposureMultiplier = MockValidatorExposureMultiplier;
     type CooperatorExposureMultiplier = MockCooperatorExposureMultiplier;
     type Reward = MockReward;
-    type RewardRemainder = RewardRemainderMock;
     type RuntimeHoldReason = RuntimeHoldReason;
     type SessionInterface = Self;
     type SessionsPerEra = SessionsPerEra;
