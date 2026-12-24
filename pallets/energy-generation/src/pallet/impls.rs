@@ -354,10 +354,6 @@ impl<T: Config> Pallet<T> {
         if let Some(imbalance) =
             Self::make_payout(&ledger.stash, validator_staking_payout + validator_commission_payout)
         {
-            Self::deposit_event(Event::<T>::Rewarded {
-                stash: ledger.stash,
-                amount: imbalance.peek(),
-            });
             total_imbalance.subsume(imbalance).unwrap_or_default();
         }
 
@@ -377,11 +373,6 @@ impl<T: Config> Pallet<T> {
             if let Some(imbalance) = Self::make_payout(&cooperator.who, cooperator_reward) {
                 // Note: this logic does not count payouts for `RewardDestination::None`.
                 cooperator_payout_count += 1;
-                let e = Event::<T>::Rewarded {
-                    stash: cooperator.who.clone(),
-                    amount: imbalance.peek(),
-                };
-                Self::deposit_event(e);
                 total_imbalance.subsume(imbalance).unwrap_or_default();
             }
         }
@@ -395,11 +386,13 @@ impl<T: Config> Pallet<T> {
 
     /// Actually make a payment to a staker. This uses the currency's reward function
     /// to pay the right payee for the given staker account.
+    ///
+    /// Emits `Rewarded` if the reward is paid.
     fn make_payout(stash: &T::AccountId, amount: EnergyOf<T>) -> Option<EnergyDebtOf<T>> {
         let dest = Self::payee(stash);
         let asset_id = T::EnergyAssetId::get();
 
-        match dest {
+        let imbalance = match dest {
             RewardDestination::Controller => Self::bonded(stash).and_then(|controller| {
                 pallet_assets::Pallet::<T>::deposit(asset_id, &controller, amount, Precision::Exact)
                     .ok()
@@ -409,16 +402,24 @@ impl<T: Config> Pallet<T> {
                 pallet_assets::Pallet::<T>::deposit(asset_id, stash, amount, Precision::Exact).ok()
             },
 
-            RewardDestination::Account(dest_account) => pallet_assets::Pallet::<T>::deposit(
+            RewardDestination::Account(ref dest_account) => pallet_assets::Pallet::<T>::deposit(
                 asset_id,
-                &dest_account,
+                dest_account,
                 amount,
                 Precision::Exact,
             )
             .ok(),
 
             RewardDestination::None => None,
-        }
+        }?;
+
+        Self::deposit_event(Event::<T>::Rewarded {
+            stash: stash.clone(),
+            dest,
+            amount: imbalance.peek(),
+        });
+
+        Some(imbalance)
     }
 
     /// Update the ledger for a controller.
