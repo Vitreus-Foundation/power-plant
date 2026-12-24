@@ -494,11 +494,10 @@ impl ExtBuilder {
     pub fn add_staker(
         mut self,
         stash: AccountId,
-        ctrl: AccountId,
         stake: Balance,
         status: StakerStatus<AccountId, Balance>,
     ) -> Self {
-        self.stakers.push((stash, ctrl, stake, status));
+        self.stakers.push((stash, stash, stake, status));
         self
     }
     pub fn balance_factor(mut self, factor: Balance) -> Self {
@@ -545,7 +544,6 @@ impl ExtBuilder {
                 (2, 20 * self.balance_factor),
                 (3, 300 * self.balance_factor),
                 (4, 400 * self.balance_factor),
-                // controllers
                 (10, self.balance_factor),
                 (20, self.balance_factor),
                 (30, self.balance_factor),
@@ -581,13 +579,13 @@ impl ExtBuilder {
             stakers = vec![
                 // (stash, ctrl, stake, status)
                 // these two will be elected in the default test where we elect 2.
-                (11, 10, self.balance_factor * 1000, StakerStatus::Validator),
-                (21, 20, self.balance_factor * 1000, StakerStatus::Validator),
+                (11, 11, self.balance_factor * 1000, StakerStatus::Validator),
+                (21, 21, self.balance_factor * 1000, StakerStatus::Validator),
                 // a loser validator
-                (31, 30, self.balance_factor * 500, StakerStatus::Validator),
+                (31, 31, self.balance_factor * 500, StakerStatus::Validator),
                 // an idle validator
-                (41, 40, self.balance_factor * 1000, StakerStatus::Idle),
-                (51, 50, self.balance_factor * 1000, StakerStatus::Idle),
+                (41, 41, self.balance_factor * 1000, StakerStatus::Idle),
+                (51, 51, self.balance_factor * 1000, StakerStatus::Idle),
                 (201, 201, self.balance_factor * 1000, StakerStatus::Idle),
                 (202, 202, self.balance_factor * 1000, StakerStatus::Idle),
             ];
@@ -595,13 +593,13 @@ impl ExtBuilder {
             match self.cooperate {
                 CooperateSelector::CooperateWithDefault => stakers.push((
                     101,
-                    100,
+                    101,
                     self.balance_factor * 500,
                     StakerStatus::Cooperator(vec![(11, 200), (21, 300)]),
                 )),
                 CooperateSelector::CooperateWith(target) => stakers.push((
                     101,
-                    100,
+                    101,
                     self.balance_factor * 500,
                     StakerStatus::Cooperator(target),
                 )),
@@ -693,26 +691,20 @@ pub(crate) fn current_era() -> EraIndex {
     PowerPlant::current_era().unwrap()
 }
 
-pub(crate) fn bond(stash: AccountId, ctrl: AccountId, val: Balance) {
+pub(crate) fn bond(stash: AccountId, val: Balance) {
     // The existential deposit stays free, so the stash gets it on top of `val`.
     let _ = Balances::make_free_balance_be(&stash, val + ExistentialDeposit::get());
-    let _ = Balances::make_free_balance_be(&ctrl, val);
     assert_ok!(PowerPlant::bond(
         RuntimeOrigin::signed(stash),
-        ctrl,
+        stash,
         val,
         RewardDestination::Controller
     ));
 }
 
-pub(crate) fn bond_cooperator(
-    stash: AccountId,
-    ctrl: AccountId,
-    val: Balance,
-    target: Vec<(AccountId, Balance)>,
-) {
-    bond(stash, ctrl, val);
-    assert_ok!(PowerPlant::cooperate(RuntimeOrigin::signed(ctrl), target));
+pub(crate) fn bond_cooperator(stash: AccountId, val: Balance, target: Vec<(AccountId, Balance)>) {
+    bond(stash, val);
+    assert_ok!(PowerPlant::cooperate(RuntimeOrigin::signed(stash), target));
 }
 
 /// The balance of `who` that is staked or can be staked.
@@ -792,29 +784,23 @@ pub(crate) fn total_payout_for_era(era_index: EraIndex) -> Balance {
     payout
 }
 
-pub(crate) fn make_validator(controller: AccountId, stash: AccountId, balance: Balance) {
-    assert_ok!(ReputationPallet::force_set_points(
-        RuntimeOrigin::root(),
-        controller,
-        CollaborativeValidatorReputationTier::get().into()
-    ));
-
+pub(crate) fn make_validator(stash: AccountId, balance: Balance) {
     assert_ok!(ReputationPallet::force_set_points(
         RuntimeOrigin::root(),
         stash,
         CollaborativeValidatorReputationTier::get().into()
     ));
 
-    bond(stash, controller, balance);
+    bond(stash, balance);
 
     assert_ok!(PowerPlant::validate(
-        RuntimeOrigin::signed(controller),
+        RuntimeOrigin::signed(stash),
         ValidatorPrefs::default_collaborative()
     ));
 
     assert_ok!(Session::set_keys(
-        RuntimeOrigin::signed(controller),
-        SessionKeys { other: controller.into() },
+        RuntimeOrigin::signed(stash),
+        SessionKeys { other: stash.into() },
         vec![]
     ));
 }
