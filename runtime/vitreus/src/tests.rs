@@ -6,11 +6,8 @@ use frame_support::{
         fungibles::{Inspect as _, Mutate as _},
     },
 };
+use genesis_config_presets::alith;
 use sp_runtime::{BuildStorage, FixedU128};
-
-fn alith() -> AccountId {
-    AccountId::from(hex_literal::hex!("f24FF3a9CF04c71Dbc94D0b566f7A27B94566cac"))
-}
 
 fn new_test_ext() -> sp_io::TestExternalities {
     sp_io::TestExternalities::new(

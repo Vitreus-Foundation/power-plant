@@ -36,7 +36,6 @@ pallet-authorship = { workspace = true }
 pallet-session = { workspace = true }
 pallet-balances = { workspace = true }
 pallet-reputation = { workspace = true }
-pallet-staking-reward-curve = { workspace = true }
 rand_chacha = { workspace = true }
 sp-tracing = { workspace = true }
 libsecp256k1 = "0.7.0"

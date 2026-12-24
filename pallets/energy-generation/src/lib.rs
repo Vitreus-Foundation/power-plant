@@ -135,7 +135,6 @@ pub(crate) mod mock;
 mod tests;
 
 pub(crate) mod asset;
-pub mod inflation;
 pub mod migrations;
 pub mod slashing;
 pub mod weights;
@@ -179,9 +178,6 @@ macro_rules! log {
     };
 }
 
-/// Counter for the number of "reward" points earned by a given validator.
-pub type RewardPoint = u32;
-
 /// The balance type of this pallet.
 pub type StakeOf<T> = <T as Config>::StakeBalance;
 
@@ -218,23 +214,6 @@ pub struct ActiveEraInfo {
     /// Start can be none if start hasn't been set for the era yet,
     /// Start is set on the first on_finalize of the era to guarantee usage of `Time`.
     start: Option<u64>,
-}
-
-/// Reward points of an era. Used to split era total payout between validators.
-///
-/// This points will be used to reward validators and their respective cooperators.
-#[derive(PartialEq, Encode, Decode, RuntimeDebug, TypeInfo)]
-pub struct EraRewardPoints<AccountId: Ord> {
-    /// Total number of points. Equals the sum of reward points for each validator.
-    pub total: RewardPoint,
-    /// The reward points earned by a given validator.
-    pub individual: BTreeMap<AccountId, RewardPoint>,
-}
-
-impl<AccountId: Ord> Default for EraRewardPoints<AccountId> {
-    fn default() -> Self {
-        EraRewardPoints { total: Default::default(), individual: BTreeMap::new() }
-    }
 }
 
 /// A destination account for payment.

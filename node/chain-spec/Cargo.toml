@@ -5,23 +5,14 @@ authors.workspace = true
 edition.workspace = true
 
 [dependencies]
-rand = { workspace = true, default-features = true }
-hex-literal = { workspace = true, default-features = true }
 serde = { workspace = true, default-features = true }
-serde_json = { workspace = true, default-features = true }
 
 polkadot-primitives = { workspace = true, default-features = true }
-polkadot-runtime-parachains = { workspace = true, default-features = true }
 
 sc-chain-spec = { workspace = true, default-features = true }
 sc-client-api = { workspace = true, default-features = true }
 sc-service = { workspace = true, default-features = true }
 sc-sync-state-rpc = { workspace = true, default-features = true }
-sp-consensus-babe = { workspace = true, default-features = true }
-sp-consensus-beefy = { workspace = true, default-features = true }
-sp-consensus-grandpa = { workspace = true, default-features = true }
-sp-core = { workspace = true, default-features = true }
-sp-runtime = { workspace = true, default-features = true }
 
 vitreus-power-plant-runtime = { workspace = true, default-features = true }
 
