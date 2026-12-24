@@ -201,13 +201,15 @@ type ForeignAssetInstance = pallet_assets::Instance1;
 // Required for runtime benchmarks
 pallet_assets::runtime_benchmarks_enabled! {
 	pub struct BenchmarkHelper;
-	impl<AssetIdParameter> pallet_assets::BenchmarkHelper<AssetIdParameter> for BenchmarkHelper
+	impl<AssetIdParameter> pallet_assets::BenchmarkHelper<AssetIdParameter, ()> for BenchmarkHelper
 	where
 		AssetIdParameter: From<u128>,
 	{
 		fn create_asset_id_parameter(id: u32) -> AssetIdParameter {
 			(id as u128).into()
 		}
+
+		fn create_reserve_id_parameter(_id: u32) {}
 	}
 }
 
