@@ -118,7 +118,7 @@ fn dev_chain_genesis(
     let broker = EnergyBroker::account_id();
     let stakers = validators
         .iter()
-        .map(|(stash, _)| (*stash, *stash, STASH, StakerStatus::Validator))
+        .map(|(stash, _)| (*stash, STASH, StakerStatus::Validator))
         .collect::<Vec<_>>();
 
     build_struct_json_patch!(RuntimeGenesisConfig {

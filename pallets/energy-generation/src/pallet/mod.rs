@@ -591,12 +591,7 @@ pub mod pallet {
         pub force_era: Forcing,
         pub slash_reward_fraction: Perbill,
         #[allow(clippy::type_complexity)]
-        pub stakers: Vec<(
-            T::AccountId,
-            T::AccountId,
-            StakeOf<T>,
-            crate::StakerStatus<T::AccountId, StakeOf<T>>,
-        )>,
+        pub stakers: Vec<(T::AccountId, StakeOf<T>, crate::StakerStatus<T::AccountId, StakeOf<T>>)>,
         pub disable_collaboration: bool,
         pub min_commission: Perbill,
         pub min_cooperator_bond: StakeOf<T>,
@@ -629,7 +624,7 @@ pub mod pallet {
                 MaxCooperatorsCount::<T>::put(x);
             }
 
-            for &(ref stash, ref controller, balance, ref status) in &self.stakers {
+            for &(ref stash, balance, ref status) in &self.stakers {
                 crate::log!(
                     trace,
                     "inserting genesis staker: {:?} => {:?} => {:?}",
@@ -643,7 +638,7 @@ pub mod pallet {
                 );
                 frame_support::assert_ok!(<Pallet<T>>::bond(
                     T::RuntimeOrigin::from(Some(stash.clone()).into()),
-                    T::Lookup::unlookup(controller.clone()),
+                    T::Lookup::unlookup(stash.clone()),
                     balance,
                     RewardDestination::default(),
                 ));
@@ -652,7 +647,7 @@ pub mod pallet {
                     !self.disable_collaboration && Pallet::<T>::is_legit_for_collab(stash);
                 frame_support::assert_ok!(match status {
                     crate::StakerStatus::Validator => <Pallet<T>>::validate(
-                        T::RuntimeOrigin::from(Some(controller.clone()).into()),
+                        T::RuntimeOrigin::from(Some(stash.clone()).into()),
                         ValidatorPrefs {
                             collaborative,
                             commission: self.min_commission,
@@ -660,7 +655,7 @@ pub mod pallet {
                         },
                     ),
                     crate::StakerStatus::Cooperator(votes) => <Pallet<T>>::cooperate(
-                        T::RuntimeOrigin::from(Some(controller.clone()).into()),
+                        T::RuntimeOrigin::from(Some(stash.clone()).into()),
                         votes.iter().map(|(l, s)| (T::Lookup::unlookup(l.clone()), *s)).collect(),
                     ),
                     _ => Ok(()),

@@ -1549,7 +1549,7 @@ mod offences {
                 },
                 energy_generation: EnergyGenerationConfig {
                     stakers: validators
-                        .map(|v| (stash(v), stash(v), STAKE, StakerStatus::Validator))
+                        .map(|v| (stash(v), STAKE, StakerStatus::Validator))
                         .collect(),
                     ..Default::default()
                 },
