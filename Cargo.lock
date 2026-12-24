@@ -1344,21 +1344,12 @@ dependencies = [
 name = "chain-spec"
 version = "2.0.1"
 dependencies = [
- "hex-literal",
  "polkadot-primitives",
- "polkadot-runtime-parachains",
- "rand 0.8.8",
  "sc-chain-spec",
  "sc-client-api",
  "sc-service",
  "sc-sync-state-rpc",
  "serde",
- "serde_json",
- "sp-consensus-babe",
- "sp-consensus-beefy",
- "sp-consensus-grandpa",
- "sp-core",
- "sp-runtime",
  "vitreus-power-plant-runtime",
 ]
 
@@ -16468,6 +16459,7 @@ dependencies = [
  "precompile-utils",
  "primitive-types",
  "scale-info",
+ "serde_json",
  "sp-api",
  "sp-authority-discovery",
  "sp-block-builder",

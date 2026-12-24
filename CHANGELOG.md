@@ -7,6 +7,10 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+### Added
+
+- Add the `development`, `local_testnet` and `devnet` genesis presets to the `GenesisBuilder` runtime API
+
 ### Removed
 
 - Remove unused errors and storage items from `pallet-energy-generation`
