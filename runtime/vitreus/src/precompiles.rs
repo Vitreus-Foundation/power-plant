@@ -1,3 +1,4 @@
+use frame_support::traits::ConstU64;
 use pallet_evm_precompile_balances_erc20::{Erc20BalancesPrecompile, Erc20Metadata};
 use pallet_evm_precompile_modexp::Modexp;
 use pallet_evm_precompile_simple::{ECRecover, ECRecoverPublicKey, Identity, Ripemd160, Sha256};
@@ -51,7 +52,9 @@ type VitreusPrecompilesAt<R> = (
     // Vitreus specific precompiles:
     PrecompileAt<
         AddressU64<2048>,
-        Erc20BalancesPrecompile<R, NativeErc20Metadata>,
+        // Zero while the runtime doesn't meter storage growth (`GasLimitStorageGrowthRatio` is 0).
+        // A transfer can create an account, so the value must change once the runtime meters it.
+        Erc20BalancesPrecompile<R, NativeErc20Metadata, ConstU64<0>>,
         (CallableByContract, CallableByPrecompile),
     >,
 );
