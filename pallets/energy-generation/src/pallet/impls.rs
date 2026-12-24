@@ -32,11 +32,10 @@ use sp_staking::{
 use sp_std::prelude::*;
 use vitreus_runtime_common::{EraEnergyRateCalculator, EraSessionLookup, OnSessionChange, Staking};
 
-use crate::slashing::NegativeImbalanceOf;
 use crate::{
     asset, log, slashing, weights::WeightInfo, ActiveEraInfo, Cooperations, EnergyDebtOf, EnergyOf,
     Exposure, ExposureOf, Forcing, IndividualExposure, OnVipMembershipHandler, RewardDestination,
-    SessionInterface, StakeOf, StakingLedger, ValidatorPrefs,
+    SessionInterface, StakeNegativeImbalanceOf, StakeOf, StakingLedger, ValidatorPrefs,
 };
 
 use super::pallet::*;
@@ -51,7 +50,7 @@ impl<T: Config> Pallet<T> {
     /// Slash account stake (reason: exit VIP).
     pub fn slash_vip_account(account: &T::AccountId, tax_percent: Perbill) -> DispatchResult {
         let mut ledger_info = Self::ledger(account).ok_or(Error::<T>::NotController)?;
-        let mut slashed_imbalance = NegativeImbalanceOf::<T>::zero();
+        let mut slashed_imbalance = StakeNegativeImbalanceOf::<T>::zero();
         let slash_era = Self::current_era().ok_or(Error::<T>::InvalidEraToSlash)?;
 
         let tax = if Self::is_user_validator(account) {
@@ -354,17 +353,13 @@ impl<T: Config> Pallet<T> {
         if let Some(imbalance) =
             Self::make_payout(&ledger.stash, validator_staking_payout + validator_commission_payout)
         {
-            Self::deposit_event(Event::<T>::Rewarded {
-                stash: ledger.stash,
-                amount: imbalance.peek(),
-            });
             total_imbalance.subsume(imbalance).unwrap_or_default();
         }
 
-        // Track the number of payout ops to cooperators. Note:
         // `WeightInfo::payout_stakers_alive_staked` always assumes at least a validator is paid
-        // out, so we do not need to count their payout op.
-        let mut cooperator_payout_count: u32 = 0;
+        // out, so only cooperators are counted. Each of them counts as paid: a payout that fails
+        // or has no destination costs no more than a paid one.
+        let cooperator_payout_count = exposure.others.len() as u32;
 
         // Lets now calculate how this is split to the cooperators.
         // Reward only the clipped exposures. Note this is not necessarily sorted.
@@ -375,13 +370,6 @@ impl<T: Config> Pallet<T> {
                 cooperator_exposure_part * validator_leftover_payout;
             // We can now make cooperator payout:
             if let Some(imbalance) = Self::make_payout(&cooperator.who, cooperator_reward) {
-                // Note: this logic does not count payouts for `RewardDestination::None`.
-                cooperator_payout_count += 1;
-                let e = Event::<T>::Rewarded {
-                    stash: cooperator.who.clone(),
-                    amount: imbalance.peek(),
-                };
-                Self::deposit_event(e);
                 total_imbalance.subsume(imbalance).unwrap_or_default();
             }
         }
@@ -395,29 +383,49 @@ impl<T: Config> Pallet<T> {
 
     /// Actually make a payment to a staker. This uses the currency's reward function
     /// to pay the right payee for the given staker account.
+    ///
+    /// Emits `Rewarded` if the reward is paid and `RewardFailed` if the deposit fails.
     fn make_payout(stash: &T::AccountId, amount: EnergyOf<T>) -> Option<EnergyDebtOf<T>> {
         let dest = Self::payee(stash);
-        let asset_id = T::EnergyAssetId::get();
 
-        match dest {
-            RewardDestination::Controller => Self::bonded(stash).and_then(|controller| {
-                pallet_assets::Pallet::<T>::deposit(asset_id, &controller, amount, Precision::Exact)
-                    .ok()
-            }),
+        let dest_account = match dest {
+            // TODO: A reward claimed after `kill_stash` has removed the stash is lost here without
+            // an event. Its `Payee` then reads the default `Controller`, and `Bonded` no longer has
+            // the stash. Paying such rewards to the stash, for example with `Stash` as the default
+            // payee, is left for the removal of controllers.
+            RewardDestination::Controller => Self::bonded(stash)?,
+            RewardDestination::Stash => stash.clone(),
+            RewardDestination::Account(ref account) => account.clone(),
+            RewardDestination::None => return None,
+        };
 
-            RewardDestination::Stash => {
-                pallet_assets::Pallet::<T>::deposit(asset_id, stash, amount, Precision::Exact).ok()
+        let outcome = pallet_assets::Pallet::<T>::deposit(
+            T::EnergyAssetId::get(),
+            &dest_account,
+            amount,
+            Precision::Exact,
+        );
+
+        match outcome {
+            Ok(imbalance) => {
+                Self::deposit_event(Event::<T>::Rewarded {
+                    stash: stash.clone(),
+                    dest,
+                    amount: imbalance.peek(),
+                });
+
+                Some(imbalance)
             },
+            Err(error) => {
+                Self::deposit_event(Event::<T>::RewardFailed {
+                    stash: stash.clone(),
+                    dest,
+                    amount,
+                    error,
+                });
 
-            RewardDestination::Account(dest_account) => pallet_assets::Pallet::<T>::deposit(
-                asset_id,
-                &dest_account,
-                amount,
-                Precision::Exact,
-            )
-            .ok(),
-
-            RewardDestination::None => None,
+                None
+            },
         }
     }
 
@@ -441,7 +449,7 @@ impl<T: Config> Pallet<T> {
     pub(crate) fn slash_hold(
         ledger: &mut StakingLedger<T>,
         value: StakeOf<T>,
-    ) -> (NegativeImbalanceOf<T>, StakeOf<T>) {
+    ) -> (StakeNegativeImbalanceOf<T>, StakeOf<T>) {
         let (imbalance, missing) = asset::slash::<T>(&ledger.stash, value);
 
         // `update_ledger` keeps the hold equal to `ledger.total`, so only a bug can make them
@@ -888,20 +896,6 @@ impl<T: Config> Pallet<T> {
         log!(info, "Setting force era mode {:?}.", mode);
         ForceEra::<T>::put(mode);
         Self::deposit_event(Event::<T>::ForceEra { mode });
-    }
-
-    #[cfg(feature = "runtime-benchmarks")]
-    pub fn add_era_stakers(
-        current_era: EraIndex,
-        stash: T::AccountId,
-        exposure: Exposure<T::AccountId, StakeOf<T>>,
-    ) {
-        <ErasStakers<T>>::insert(current_era, &stash, &exposure);
-    }
-
-    #[cfg(feature = "runtime-benchmarks")]
-    pub fn set_slash_reward_fraction(fraction: Perbill) {
-        SlashRewardFraction::<T>::put(fraction);
     }
 
     /// This function will add a cooperator to the `Cooperators` and `Collaborations`.

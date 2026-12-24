@@ -23,8 +23,8 @@ use frame_support::{
     storage::bounded_btree_set::BoundedBTreeSet,
     traits::{
         fungible::{self, Inspect as _},
-        DefensiveResult, DefensiveSaturating, EnsureOrigin, EstimateNextNewSession, Get, Imbalance,
-        OnUnbalanced, TryCollect, UnixTime,
+        DefensiveResult, DefensiveSaturating, EnsureOrigin, Get, Imbalance, OnUnbalanced,
+        TryCollect, UnixTime,
     },
     weights::Weight,
 };
@@ -42,10 +42,9 @@ use sp_std::prelude::*;
 mod impls;
 
 use crate::{
-    asset, slashing, slashing::NegativeImbalanceOf, weights::WeightInfo, AccountIdLookupOf,
-    ActiveEraInfo, Cooperations, DisablingStrategy, EnergyDebtOf, Exposure, Forcing,
-    RewardDestination, SessionInterface, StakeNegativeImbalanceOf, StakeOf, StakingLedger,
-    UnappliedSlash, UnlockChunk, ValidatorPrefs,
+    asset, slashing, weights::WeightInfo, AccountIdLookupOf, ActiveEraInfo, Cooperations,
+    DisablingStrategy, EnergyDebtOf, Exposure, Forcing, RewardDestination, SessionInterface,
+    StakeNegativeImbalanceOf, StakeOf, StakingLedger, UnappliedSlash, UnlockChunk, ValidatorPrefs,
 };
 
 #[cfg(feature = "try-runtime")]
@@ -115,9 +114,6 @@ pub mod pallet {
         /// Energy asset ID.
         type EnergyAssetId: Get<Self::AssetId>;
 
-        /// Battery slot capacity.
-        type BatterySlotCapacity: Get<EnergyOf<Self>>;
-
         /// Time used for computing era duration.
         ///
         /// It is guaranteed to start being called from the first `on_finalize`. Thus value at
@@ -150,10 +146,6 @@ pub mod pallet {
         /// The test `reducing_history_depth_abrupt` shows this effect.
         #[pallet::constant]
         type HistoryDepth: Get<u32>;
-
-        /// Tokens have been minted and are unused for validator-reward.
-        /// See [Era payout](./index.html#era-payout).
-        type RewardRemainder: OnUnbalanced<StakeNegativeImbalanceOf<Self>>;
 
         /// The overarching hold reason.
         type RuntimeHoldReason: From<HoldReason>;
@@ -191,10 +183,6 @@ pub mod pallet {
 
         /// A type that calculates energy generation for the era that has just ended.
         type EraEnergyRateCalculator: EraEnergyRateCalculator<EnergyOf<Self>>;
-
-        /// Something that can estimate the next session change, accurately or as a best effort
-        /// guess.
-        type NextNewSession: EstimateNextNewSession<BlockNumberFor<Self>>;
 
         /// The maximum number of cooperators rewarded for each validator.
         ///
@@ -305,10 +293,6 @@ pub mod pallet {
     /// The minimum active bond to become and maintain the role of a validator with nac level 2.
     #[pallet::storage]
     pub type MinTrustValidatorBond<T: Config> = StorageValue<_, StakeOf<T>, ValueQuery>;
-
-    /// The minimum active cooperator stake of the last successful election.
-    #[pallet::storage]
-    pub type MinimumActiveStake<T> = StorageValue<_, StakeOf<T>, ValueQuery>;
 
     /// The minimum amount of commission that validators can set.
     ///
@@ -502,12 +486,6 @@ pub mod pallet {
     #[pallet::getter(fn slash_reward_fraction)]
     pub type SlashRewardFraction<T> = StorageValue<_, Perbill, ValueQuery>;
 
-    /// The amount of currency given to reporters of a slash event which was
-    /// canceled by extraordinary circumstances (e.g. governance).
-    #[pallet::storage]
-    #[pallet::getter(fn canceled_payout)]
-    pub type CanceledSlashPayout<T: Config> = StorageValue<_, StakeOf<T>, ValueQuery>;
-
     /// All unapplied slashes that are queued for later.
     #[pallet::storage]
     #[pallet::unbounded]
@@ -612,7 +590,6 @@ pub mod pallet {
         pub invulnerables: Vec<T::AccountId>,
         pub force_era: Forcing,
         pub slash_reward_fraction: Perbill,
-        pub canceled_payout: StakeOf<T>,
         #[allow(clippy::type_complexity)]
         pub stakers: Vec<(
             T::AccountId,
@@ -638,7 +615,6 @@ pub mod pallet {
             MinimumValidatorCount::<T>::put(self.minimum_validator_count);
             Invulnerables::<T>::put(&self.invulnerables);
             ForceEra::<T>::put(self.force_era);
-            CanceledSlashPayout::<T>::put(self.canceled_payout);
             SlashRewardFraction::<T>::put(self.slash_reward_fraction);
             MinCooperatorBond::<T>::put(self.min_cooperator_bond);
             CurrentEnergyPerStakeCurrency::<T>::put(self.energy_per_stake_currency);
@@ -698,8 +674,18 @@ pub mod pallet {
     pub enum Event<T: Config> {
         /// The era energy per stake currency has been set.
         EraEnergyPerStakeCurrencySet { era_index: EraIndex, energy_rate: FixedU128 },
-        /// The cooperator has been rewarded by this amount.
-        Rewarded { stash: T::AccountId, amount: EnergyOf<T> },
+        /// A staker has been rewarded by this amount to this destination.
+        Rewarded { stash: T::AccountId, dest: RewardDestination<T::AccountId>, amount: EnergyOf<T> },
+        /// A staker's reward could not be paid to this destination.
+        ///
+        /// The era still counts as paid out, so the reward is lost. `error` says why the energy
+        /// asset refused the deposit, for example a destination account it can't create.
+        RewardFailed {
+            stash: T::AccountId,
+            dest: RewardDestination<T::AccountId>,
+            amount: EnergyOf<T>,
+            error: DispatchError,
+        },
         /// A staker (validator or cooperator) has been slashed by the given amount.
         Slashed { staker: T::AccountId, amount: slashing::SlashEntityOf<T> },
         /// A slash for the given validator, for the given percentage of their stake, at the given
@@ -748,8 +734,6 @@ pub mod pallet {
         AlreadyPaired,
         /// Targets cannot be empty.
         EmptyTargets,
-        /// Duplicate index.
-        DuplicateIndex,
         /// Slash record index out of bounds.
         InvalidSlashIndex,
         /// Cannot have a validator or cooperator role, with value less than the minimum defined by
@@ -766,14 +750,10 @@ pub mod pallet {
         InvalidEraToReward,
         /// Invalid era to slash.
         InvalidEraToSlash,
-        /// Invalid number of cooperations.
-        InvalidNumberOfCooperations,
         /// Items are not sorted and unique.
         NotSortedAndUnique,
         /// Rewards for this era have already been claimed for this validator.
         AlreadyClaimed,
-        /// Incorrect previous history depth input provided.
-        IncorrectHistoryDepth,
         /// Incorrect number of slashing spans provided.
         IncorrectSlashingSpans,
         /// Internal state has become somehow corrupted and the operation cannot continue.
@@ -1048,7 +1028,7 @@ pub mod pallet {
                 };
 
                 if !slashed_stake.is_zero() {
-                    let mut slashed_imbalance = NegativeImbalanceOf::<T>::zero();
+                    let mut slashed_imbalance = StakeNegativeImbalanceOf::<T>::zero();
                     ledger.total -= slashed_stake;
                     let (imbalance, _) = Self::slash_hold(&mut ledger, slashed_stake);
                     slashed_imbalance.subsume(imbalance);

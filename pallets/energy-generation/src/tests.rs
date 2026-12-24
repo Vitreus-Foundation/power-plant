@@ -4908,6 +4908,105 @@ fn payout_to_any_account_works() {
 }
 
 #[test]
+fn rewarded_event_names_destination() {
+    ExtBuilder::default().has_stakers(false).build_and_execute(|| {
+        make_validator(10, 11, 10_000_000);
+        bond_cooperator(1234, 1337, 1_000_000, vec![(11, 1_000_000)]);
+        assert_ok!(PowerPlant::set_payee(
+            RuntimeOrigin::signed(1337),
+            RewardDestination::Account(42)
+        ));
+
+        mock::start_active_era(2);
+        let _ = staking_events_since_last_call();
+        assert_ok!(PowerPlant::payout_stakers(RuntimeOrigin::signed(1337), 11, 1));
+
+        let validator_reward = Assets::balance(VNRG::get(), 10);
+        let cooperator_reward = Assets::balance(VNRG::get(), 42);
+        assert!(validator_reward > 0);
+        assert!(cooperator_reward > 0);
+        assert_eq!(
+            staking_events_since_last_call(),
+            vec![
+                Event::PayoutStarted { era_index: 1, validator_stash: 11 },
+                Event::Rewarded {
+                    stash: 11,
+                    dest: RewardDestination::Controller,
+                    amount: validator_reward,
+                },
+                Event::Rewarded {
+                    stash: 1234,
+                    dest: RewardDestination::Account(42),
+                    amount: cooperator_reward,
+                },
+            ]
+        );
+    })
+}
+
+#[test]
+fn failed_reward_is_reported() {
+    ExtBuilder::default().has_stakers(false).build_and_execute(|| {
+        make_validator(10, 11, 10_000_000);
+        // Equal stakes, so the reward that fails is the same as the one that is paid.
+        bond_cooperator(1234, 1337, 1_000_000, vec![(11, 1_000_000)]);
+        bond_cooperator(2234, 2337, 1_000_000, vec![(11, 1_000_000)]);
+        assert_ok!(PowerPlant::set_payee(
+            RuntimeOrigin::signed(1337),
+            RewardDestination::Account(42)
+        ));
+        assert_ok!(PowerPlant::set_payee(
+            RuntimeOrigin::signed(2337),
+            RewardDestination::Account(43)
+        ));
+        // A blocked account can't receive energy.
+        assert_ok!(Assets::mint(RuntimeOrigin::signed(1), VNRG::get().into(), 42, 1));
+        assert_ok!(Assets::block(RuntimeOrigin::signed(1), VNRG::get().into(), 42));
+
+        mock::start_active_era(2);
+        let _ = staking_events_since_last_call();
+        let call =
+            TestCall::PowerPlant(StakingCall::payout_stakers { validator_stash: 11, era: 1 });
+        let info = call.get_dispatch_info();
+        let result = call.dispatch(RuntimeOrigin::signed(1337));
+        assert_ok!(result);
+
+        let validator_reward = Assets::balance(VNRG::get(), 10);
+        let cooperator_reward = Assets::balance(VNRG::get(), 43);
+        assert!(validator_reward > 0);
+        assert!(cooperator_reward > 0);
+        assert_eq!(Assets::balance(VNRG::get(), 42), 1);
+        assert_eq!(
+            staking_events_since_last_call(),
+            vec![
+                Event::PayoutStarted { era_index: 1, validator_stash: 11 },
+                Event::Rewarded {
+                    stash: 11,
+                    dest: RewardDestination::Controller,
+                    amount: validator_reward,
+                },
+                Event::RewardFailed {
+                    stash: 1234,
+                    dest: RewardDestination::Account(42),
+                    amount: cooperator_reward,
+                    error: TokenError::Blocked.into(),
+                },
+                Event::Rewarded {
+                    stash: 2234,
+                    dest: RewardDestination::Account(43),
+                    amount: cooperator_reward,
+                },
+            ]
+        );
+        // The failed payout weighs as much as a paid one.
+        assert_eq!(
+            extract_actual_weight(&result, &info),
+            <Test as Config>::ThisWeightInfo::payout_stakers_alive_staked(2)
+        );
+    })
+}
+
+#[test]
 fn session_buffering_with_offset() {
     // similar to live-chains, have some offset for the first session
     ExtBuilder::default()

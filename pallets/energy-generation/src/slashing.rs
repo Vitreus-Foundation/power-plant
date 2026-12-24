@@ -36,7 +36,8 @@ use core::ops::{Add, Mul};
 
 use crate::{
     Config, CooperatorSlashInEra, DisabledValidators, DisablingStrategy, Error, Exposure, Pallet,
-    Perbill, SessionInterface, SpanSlash, StakeOf, UnappliedSlash, ValidatorSlashInEra,
+    Perbill, SessionInterface, SpanSlash, StakeNegativeImbalanceOf, StakeOf, UnappliedSlash,
+    ValidatorSlashInEra,
 };
 use frame_support::{
     ensure,
@@ -64,10 +65,6 @@ const REWARD_F1: Perbill = Perbill::from_percent(50);
 pub type SpanIndex = u32;
 
 pub type SlashEntityOf<T> = SlashEntity<StakeOf<T>>;
-
-pub type AccountIdOf<T> = <T as frame_system::Config>::AccountId;
-
-pub type NegativeImbalanceOf<T> = fungible::Credit<AccountIdOf<T>, <T as Config>::StakeCurrency>;
 
 // A range of start..end eras for a slashing span.
 #[derive(Encode, Decode, TypeInfo)]
@@ -789,7 +786,7 @@ pub fn do_slash<T: Config>(
     stash: &T::AccountId,
     mut value: SlashEntityOf<T>,
     reward_payout: &mut StakeOf<T>,
-    slashed_imbalance: &mut NegativeImbalanceOf<T>,
+    slashed_imbalance: &mut StakeNegativeImbalanceOf<T>,
     slash_era: EraIndex,
 ) -> DispatchResult {
     let controller = <Pallet<T>>::bonded(stash)
@@ -829,7 +826,7 @@ pub(crate) fn apply_slash<T: Config>(
     slash_era: EraIndex,
 ) -> DispatchResult {
     let mut stake_reward_payout = unapplied_slash.payout.stake;
-    let mut slashed_imbalance = NegativeImbalanceOf::<T>::zero();
+    let mut slashed_imbalance = StakeNegativeImbalanceOf::<T>::zero();
 
     do_slash::<T>(
         &unapplied_slash.validator,
@@ -860,7 +857,7 @@ pub(crate) fn apply_slash<T: Config>(
 /// Apply a reward payout to some reporters, paying the rewards out of the slashed imbalance.
 fn pay_reporters<T: Config>(
     reward_payout: SlashEntityOf<T>,
-    slashed_imbalance: NegativeImbalanceOf<T>,
+    slashed_imbalance: StakeNegativeImbalanceOf<T>,
     reporters: &[T::AccountId],
 ) -> DispatchResult {
     if reward_payout.is_zero() || reporters.is_empty() {

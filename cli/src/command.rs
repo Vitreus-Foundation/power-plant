@@ -24,10 +24,10 @@ use std::net::ToSocketAddrs;
 use vitreus_service::{self, eth::db_config_dir, ChainSpec};
 
 pub use crate::error::Error;
-#[cfg(feature = "runtime-benchmarks")]
-use chain_spec::devnet_keys::get_account_id_from_seed;
 #[cfg(feature = "pyroscope")]
 use pyroscope_pprofrs::{pprof_backend, PprofConfig};
+#[cfg(feature = "runtime-benchmarks")]
+use sp_core::crypto::get_public_from_string_or_panic;
 
 impl From<String> for Error {
     fn from(s: String) -> Self {
@@ -363,7 +363,8 @@ pub fn run() -> Result<()> {
                         Box::new(RemarkBuilder::new(client.clone())),
                         Box::new(TransferKeepAliveBuilder::new(
                             client.clone(),
-                            get_account_id_from_seed::<sp_core::ecdsa::Public>("Alice"),
+                            get_public_from_string_or_panic::<sp_core::ecdsa::Public>("Alice")
+                                .into(),
                             ExistentialDeposit::get(),
                         )),
                     ]);

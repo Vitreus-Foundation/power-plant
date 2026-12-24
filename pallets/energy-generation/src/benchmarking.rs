@@ -784,7 +784,7 @@ benchmarks! {
             &stash,
             slash_amount,
             &mut BalanceOf::<T>::zero(),
-            &mut NegativeImbalanceOf::<T>::zero(),
+            &mut StakeNegativeImbalanceOf::<T>::zero(),
             EraIndex::zero()
         );
     } verify {

@@ -6,7 +6,7 @@ use frame_support::traits::{
 };
 use sp_runtime::DispatchResult;
 
-use crate::{slashing::NegativeImbalanceOf, Config, HoldReason, StakeOf};
+use crate::{Config, HoldReason, StakeNegativeImbalanceOf, StakeOf};
 
 /// The balance of `who` that is on hold as stake.
 pub fn staked<T: Config>(who: &T::AccountId) -> StakeOf<T> {
@@ -39,6 +39,6 @@ pub fn kill_stake<T: Config>(who: &T::AccountId) -> DispatchResult {
 pub fn slash<T: Config>(
     who: &T::AccountId,
     value: StakeOf<T>,
-) -> (NegativeImbalanceOf<T>, StakeOf<T>) {
+) -> (StakeNegativeImbalanceOf<T>, StakeOf<T>) {
     <T::StakeCurrency as BalancedHold<_>>::slash(&HoldReason::Staking.into(), who, value)
 }

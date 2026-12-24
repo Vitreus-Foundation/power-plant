@@ -6,21 +6,18 @@ use std::collections::BTreeMap;
 use frame_support::{
     derive_impl, ord_parameter_types, parameter_types,
     traits::{
-        AsEnsureOriginWithArg, ConstU32, ConstU64, EitherOfDiverse, FindAuthor, Hooks, Imbalance,
+        AsEnsureOriginWithArg, ConstU32, ConstU64, EitherOfDiverse, FindAuthor, Hooks,
         OnUnbalanced, OneSessionHandler, WithdrawReasons,
     },
     weights::constants::RocksDbWeight,
 };
 use frame_system::{EnsureRoot, EnsureSigned, EnsureSignedBy};
 use pallet_claiming::{EcdsaSignature, EthereumAddress};
-use pallet_energy_generation::{
-    EnergyDebtOf, EnergyOf, StakeNegativeImbalanceOf, StakeOf, StakerStatus, TestBenchmarkingConfig,
-};
+use pallet_energy_generation::{EnergyDebtOf, StakeOf, StakerStatus, TestBenchmarkingConfig};
 use pallet_reputation::{ReputationPoint, ReputationRecord, ReputationTier};
 use parity_scale_codec::Compact;
 use sp_io::hashing::keccak_256;
 use sp_runtime::{
-    curve::PiecewiseLinear,
     testing::{TestSignature, UintAuthorityId},
     traits::{Identity, IdentityLookup, Zero},
     BuildStorage,
@@ -327,20 +324,8 @@ impl pallet_claiming::Config for Test {
     type WeightInfo = ();
 }
 
-pallet_staking_reward_curve::build! {
-    const I_NPOS: PiecewiseLinear<'static> = curve!(
-        min_inflation: 0_025_000,
-        max_inflation: 0_100_000,
-        ideal_stake: 0_500_000,
-        falloff: 0_050_000,
-        max_piece_count: 40,
-        test_precision: 0_005_000,
-    );
-}
-
 parameter_types! {
     pub const BondingDuration: EraIndex = 3;
-    pub const RewardCurve: &'static PiecewiseLinear<'static> = &I_NPOS;
     pub const OffendingValidatorsThreshold: Perbill = Perbill::from_percent(75);
 }
 
@@ -352,21 +337,6 @@ ord_parameter_types! {
 }
 
 type EnsureOneOrRoot = EitherOfDiverse<EnsureRoot<AccountId>, EnsureSignedBy<One, AccountId>>;
-
-parameter_types! {
-    pub static RewardRemainderUnbalanced: u64 = 0;
-}
-
-pub struct RewardRemainderMock;
-
-impl OnUnbalanced<StakeNegativeImbalanceOf<Test>> for RewardRemainderMock {
-    fn on_nonzero_unbalanced(amount: StakeNegativeImbalanceOf<Test>) {
-        RewardRemainderUnbalanced::mutate(|v| {
-            *v += amount.peek();
-        });
-        drop(amount);
-    }
-}
 
 pub struct MockReward;
 impl OnUnbalanced<EnergyDebtOf<Test>> for MockReward {
@@ -389,7 +359,6 @@ impl OnStakingUpdate<AccountId, Balance> for EventListenerMock {
 
 parameter_types! {
     pub const VNRG: AssetId = 1;
-    pub static BatterySlotCapacity: EnergyOf<Test> = EnergyOf::<Test>::from(100_000_000_000u64);
     pub static MaxCooperations: u32 = 16;
     pub static HistoryDepth: u32 = 80;
     pub static MaxUnlockingChunks: u32 = 32;
@@ -404,11 +373,9 @@ impl pallet_energy_generation::Config for Test {
     type StakeCurrency = Balances;
     type StakeBalance = <Self as pallet_balances::Config>::Balance;
     type EnergyAssetId = VNRG;
-    type BatterySlotCapacity = BatterySlotCapacity;
     type UnixTime = Timestamp;
     type MaxCooperations = MaxCooperations;
     type HistoryDepth = HistoryDepth;
-    type RewardRemainder = RewardRemainderMock;
     type RuntimeHoldReason = RuntimeHoldReason;
     type Slash = ();
     type Reward = MockReward;
@@ -418,7 +385,6 @@ impl pallet_energy_generation::Config for Test {
     type AdminOrigin = EnsureOneOrRoot;
     type SessionInterface = Self;
     type EraEnergyRateCalculator = ();
-    type NextNewSession = Session;
     type MaxCooperatorRewardedPerValidator = ConstU32<64>;
     type MaxUnlockingChunks = MaxUnlockingChunks;
     type EventListeners = EventListenerMock;
