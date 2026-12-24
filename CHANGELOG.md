@@ -7,6 +7,14 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 
 ## [Unreleased]
 
+### Added
+
+- Add the `RewardFailed` event to `pallet-energy-generation`
+
+### Changed
+
+- Report the reward destination in the `Rewarded` event of `pallet-energy-generation`
+
 ## [217] - 2026-12-22
 
 ### Added
