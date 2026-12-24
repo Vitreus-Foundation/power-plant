@@ -389,12 +389,8 @@ impl<T: Config> Pallet<T> {
         let dest = Self::payee(stash);
 
         let dest_account = match dest {
-            // TODO: A reward claimed after `kill_stash` has removed the stash is lost here without
-            // an event. Its `Payee` then reads the default `Controller`, and `Bonded` no longer has
-            // the stash. Paying such rewards to the stash, for example with `Stash` as the default
-            // payee, is left for the removal of controllers.
-            RewardDestination::Controller => Self::bonded(stash)?,
-            RewardDestination::Stash => stash.clone(),
+            // Every stash is its own controller.
+            RewardDestination::Stash | RewardDestination::Controller => stash.clone(),
             RewardDestination::Account(ref account) => account.clone(),
             RewardDestination::None => return None,
         };

@@ -4927,6 +4927,45 @@ fn failed_reward_is_reported() {
 }
 
 #[test]
+fn cooperator_reward_is_paid_after_kill_stash() {
+    ExtBuilder::default().has_stakers(false).build_and_execute(|| {
+        make_validator(11, 10_000_000);
+        bond_cooperator(1234, 1_000_000, vec![(11, 1_000_000)]);
+
+        mock::start_active_era(1);
+        assert_ok!(PowerPlant::chill(RuntimeOrigin::signed(1234)));
+        assert_ok!(PowerPlant::unbond(RuntimeOrigin::signed(1234), 1_000_000));
+        mock::start_active_era(1 + BondingDuration::get());
+        assert_ok!(PowerPlant::withdraw_unbonded(RuntimeOrigin::signed(1234), 0));
+        assert_eq!(PowerPlant::bonded(1234), None);
+
+        let _ = staking_events_since_last_call();
+        assert_ok!(PowerPlant::payout_stakers(RuntimeOrigin::signed(1337), 11, 1));
+
+        let validator_reward = Assets::balance(VNRG::get(), 11);
+        let cooperator_reward = Assets::balance(VNRG::get(), 1234);
+        assert!(validator_reward > 0);
+        assert!(cooperator_reward > 0);
+        assert_eq!(
+            staking_events_since_last_call(),
+            vec![
+                Event::PayoutStarted { era_index: 1, validator_stash: 11 },
+                Event::Rewarded {
+                    stash: 11,
+                    dest: RewardDestination::Controller,
+                    amount: validator_reward,
+                },
+                Event::Rewarded {
+                    stash: 1234,
+                    dest: RewardDestination::Controller,
+                    amount: cooperator_reward,
+                },
+            ]
+        );
+    })
+}
+
+#[test]
 fn session_buffering_with_offset() {
     // similar to live-chains, have some offset for the first session
     ExtBuilder::default()
