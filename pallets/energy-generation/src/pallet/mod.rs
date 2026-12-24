@@ -704,7 +704,7 @@ pub mod pallet {
         /// An account has unbonded this amount.
         Unbonded { stash: T::AccountId, amount: StakeOf<T> },
         /// An account has unbonded this amount.
-        Cooperated { controller: T::AccountId, targets: Vec<(AccountIdLookupOf<T>, StakeOf<T>)> },
+        Cooperated { stash: T::AccountId, targets: Vec<(AccountIdLookupOf<T>, StakeOf<T>)> },
         /// An account has called `withdraw_unbonded` and removed unbonding chunks worth `Balance`
         /// from the unlocking queue.
         Withdrawn { stash: T::AccountId, amount: StakeOf<T> },
@@ -1228,7 +1228,10 @@ pub mod pallet {
             Self::do_add_cooperator(stash, cooperations)?;
             T::OnVipMembershipHandler::update_active_stake(stash);
 
-            Self::deposit_event(Event::<T>::Cooperated { controller, targets: cooperator_targets });
+            Self::deposit_event(Event::<T>::Cooperated {
+                stash: stash.clone(),
+                targets: cooperator_targets,
+            });
 
             Ok(())
         }
@@ -1687,19 +1690,19 @@ pub mod pallet {
             config_op_exp!(MinCommission<T>, min_commission);
             Ok(())
         }
-        /// Declare a `controller` to stop participating as either a validator or cooperator.
+        /// Declare a `stash` to stop participating as either a validator or cooperator.
         ///
         /// Effects will be felt at the beginning of the next era.
         ///
         /// The dispatch origin for this call must be _Signed_, but can be called by anyone.
         ///
-        /// If the caller is the same as the controller being targeted, then no further checks are
+        /// If the caller is the same as the stash being targeted, then no further checks are
         /// enforced, and this function behaves just like `chill`.
         ///
-        /// If the caller is different than the controller being targeted, the following conditions
+        /// If the caller is different than the stash being targeted, the following conditions
         /// must be met:
         ///
-        /// * `controller` must belong to a cooperator who has become non-decodable,
+        /// * `stash` must be a cooperator who has become non-decodable,
         ///
         /// Or:
         ///
@@ -1715,15 +1718,14 @@ pub mod pallet {
         /// who do not satisfy these requirements.
         #[pallet::call_index(24)]
         #[pallet::weight(T::ThisWeightInfo::chill_other())]
-        pub fn chill_other(origin: OriginFor<T>, controller: T::AccountId) -> DispatchResult {
+        pub fn chill_other(origin: OriginFor<T>, stash: T::AccountId) -> DispatchResult {
             // Anyone can call this function.
             let caller = ensure_signed(origin)?;
-            let ledger = Self::ledger(&controller).ok_or(Error::<T>::NotController)?;
-            let stash = ledger.stash;
+            let ledger = Self::ledger(&stash).ok_or(Error::<T>::NotStash)?;
 
             // In order for one user to chill another user, the following conditions must be met:
             //
-            // * `controller` belongs to a cooperator who has become non-decodable,
+            // * `stash` is a cooperator who has become non-decodable,
             //
             // Or
             //
@@ -1735,7 +1737,7 @@ pub mod pallet {
             //   determine this is a person that should be chilled because they have not met the
             //   threshold bond required.
             //
-            // Otherwise, if caller is the same as the controller, this is just like `chill`.
+            // Otherwise, if caller is the same as the stash, this is just like `chill`.
 
             if Cooperators::<T>::contains_key(&stash) && Cooperators::<T>::get(&stash).is_none() {
                 Self::do_remove_validator_from_cooperators_target(&stash);
@@ -1743,7 +1745,7 @@ pub mod pallet {
                 return Ok(());
             }
 
-            if caller != controller {
+            if caller != stash {
                 let threshold = ChillThreshold::<T>::get().ok_or(Error::<T>::CannotChillOther)?;
                 let min_active_bond = if Cooperators::<T>::contains_key(&stash) {
                     let max_cooperator_count =
@@ -1849,17 +1851,16 @@ pub mod pallet {
             Ok(())
         }
 
-        /// Declare a `controller` to stop participating as either a validator or cooperator.
+        /// Declare a `stash` to stop participating as either a validator or cooperator.
         ///
         /// The dispatch origin must be Root.
         #[pallet::call_index(30)]
         #[pallet::weight(T::ThisWeightInfo::force_chill())]
-        pub fn force_chill(origin: OriginFor<T>, controller: T::AccountId) -> DispatchResult {
+        pub fn force_chill(origin: OriginFor<T>, stash: T::AccountId) -> DispatchResult {
             ensure_root(origin)?;
 
-            let ledger = Self::ledger(&controller).ok_or(Error::<T>::NotController)?;
+            ensure!(<Ledger<T>>::contains_key(&stash), Error::<T>::NotStash);
 
-            let stash = ledger.stash;
             Self::do_remove_validator_from_cooperators_target(&stash);
             Self::chill_stash(&stash);
             Ok(())
