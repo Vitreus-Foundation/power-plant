@@ -228,29 +228,6 @@ fn basic_setup_works() {
 }
 
 #[test]
-fn change_controller_works() {
-    ExtBuilder::default().build_and_execute(|| {
-        // 11 is bonded as its own controller.
-        assert_eq!(PowerPlant::bonded(11), Some(11));
-
-        // 11 is initially a validator.
-        assert_ok!(PowerPlant::chill(RuntimeOrigin::signed(11)));
-
-        // change controller
-        assert_ok!(PowerPlant::set_controller(RuntimeOrigin::signed(11), 5));
-        assert_eq!(PowerPlant::bonded(11), Some(5));
-        mock::start_active_era(1);
-
-        // 11 is no longer in control.
-        assert_noop!(
-            PowerPlant::validate(RuntimeOrigin::signed(11), ValidatorPrefs::default()),
-            Error::<Test>::NotController,
-        );
-        assert_ok!(PowerPlant::validate(RuntimeOrigin::signed(5), ValidatorPrefs::default()));
-    })
-}
-
-#[test]
 fn rewards_should_work() {
     ExtBuilder::default().session_per_era(3).build_and_execute(|| {
         let init_balance_11 = Balances::total_balance(&11);
@@ -886,67 +863,36 @@ fn cooperators_targets_reduced_after_unbonding() {
 
 #[test]
 fn double_staking_should_fail() {
-    // should test (in the same order):
-    // * an account already bonded as stash cannot be be stashed again.
-    // * an account already bonded as stash cannot cooperate.
-    // * an account already bonded as controller can cooperate.
+    // An account already bonded as stash cannot be stashed again.
     ExtBuilder::default().build_and_execute(|| {
         let arbitrary_value = 5;
-        // 2 = controller, 1 stashed => ok
         assert_ok!(PowerPlant::bond(
             RuntimeOrigin::signed(1),
-            2,
+            1,
             arbitrary_value,
             RewardDestination::default()
         ));
-        // 4 = not used so far, 1 stashed => not allowed.
         assert_noop!(
             PowerPlant::bond(
                 RuntimeOrigin::signed(1),
-                4,
+                1,
                 arbitrary_value,
                 RewardDestination::default()
             ),
             Error::<Test>::AlreadyBonded,
         );
-        assert_ok!(ReputationPallet::force_set_points(
-            RuntimeOrigin::root(),
-            1,
-            CollaborativeValidatorReputationTier::get().into()
-        ));
-        assert_ok!(PowerPlant::validate(
-            RuntimeOrigin::signed(2),
-            ValidatorPrefs::default_collaborative()
-        ));
-
-        // 1 = stashed => attempting to cooperate should fail.
-        assert_noop!(
-            PowerPlant::cooperate(RuntimeOrigin::signed(1), vec![(1, 5)]),
-            Error::<Test>::NotController
-        );
-        // 2 = controller  => cooperating should work.
-        assert_ok!(PowerPlant::cooperate(RuntimeOrigin::signed(2), vec![(1, 5)]));
     });
 }
 
 #[test]
 fn double_controlling_should_fail() {
-    // should test (in the same order):
-    // * an account already bonded as controller CANNOT be reused as the controller of another
-    //   account.
+    // The controller of another stash cannot bond as a stash.
     ExtBuilder::default().build_and_execute(|| {
         let arbitrary_value = 5;
-        // 2 = controller, 1 stashed => ok
-        assert_ok!(PowerPlant::bond(
-            RuntimeOrigin::signed(1),
-            2,
-            arbitrary_value,
-            RewardDestination::default(),
-        ));
-        // 2 = controller, 3 stashed (Note that 2 is reused.) => no-op
+        bond_with_controller(1, 2, arbitrary_value);
         assert_noop!(
             PowerPlant::bond(
-                RuntimeOrigin::signed(3),
+                RuntimeOrigin::signed(2),
                 2,
                 arbitrary_value,
                 RewardDestination::default()
@@ -1251,6 +1197,32 @@ fn dust_bond_is_rejected() {
                 Error::<Test>::InsufficientBond,
             );
         });
+}
+
+#[test]
+fn separate_controller_is_rejected() {
+    ExtBuilder::default().build_and_execute(|| {
+        let (stash, controller, stake) = (61, 60, 1000);
+        let _ = Balances::make_free_balance_be(&stash, stake + ExistentialDeposit::get());
+
+        assert_noop!(
+            PowerPlant::bond(
+                RuntimeOrigin::signed(stash),
+                controller,
+                stake,
+                RewardDestination::Controller
+            ),
+            Error::<Test>::ControllerDeprecated,
+        );
+
+        assert_ok!(PowerPlant::bond(
+            RuntimeOrigin::signed(stash),
+            stash,
+            stake,
+            RewardDestination::Controller
+        ));
+        assert_eq!(PowerPlant::bonded(stash), Some(stash));
+    });
 }
 
 #[test]
@@ -4824,38 +4796,6 @@ fn bond_during_era_correctly_populates_claimed_rewards() {
             })
         );
     });
-}
-
-#[test]
-fn payout_creates_controller() {
-    ExtBuilder::default().has_stakers(false).build_and_execute(|| {
-        let balance = 10000000;
-        // Create a validator:
-        make_validator(11, balance);
-
-        // Create a stash/controller pair
-        let _ = Balances::make_free_balance_be(&1234, 1000000 + ExistentialDeposit::get());
-        let _ = Balances::make_free_balance_be(&1337, 1000000);
-        assert_ok!(PowerPlant::bond(
-            RuntimeOrigin::signed(1234),
-            1337,
-            1000000,
-            RewardDestination::Controller
-        ));
-        assert_ok!(PowerPlant::cooperate(RuntimeOrigin::signed(1337), vec![(11, 1000000)]));
-
-        // kill controller
-        assert_ok!(Balances::transfer_allow_death(RuntimeOrigin::signed(1337), 1234, 1000000));
-        assert_eq!(Balances::free_balance(1337), 0);
-
-        mock::start_active_era(2);
-        // compute and ensure the reward amount is greater than zero.
-        let _ = total_payout_for_era(1);
-        assert_ok!(PowerPlant::payout_stakers(RuntimeOrigin::signed(1337), 11, 1));
-
-        // Controller is created
-        assert!(Assets::balance(VNRG::get(), 1337) > 0);
-    })
 }
 
 #[test]

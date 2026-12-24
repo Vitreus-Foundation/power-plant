@@ -732,6 +732,8 @@ pub mod pallet {
         AlreadyBonded,
         /// Controller is already paired.
         AlreadyPaired,
+        /// The controller is not the stash. Each stash is its own controller, so pass the stash.
+        ControllerDeprecated,
         /// Targets cannot be empty.
         EmptyTargets,
         /// Slash record index out of bounds.
@@ -828,7 +830,8 @@ pub mod pallet {
     impl<T: Config> Pallet<T> {
         /// Take the origin account as a stash and put `value` of its balance on hold.
         ///
-        /// `controller` will be the account that controls it.
+        /// `controller` must be the stash itself. Any other account fails with
+        /// `ControllerDeprecated`.
         ///
         /// The stash keeps the existential deposit free, so at most the rest of its free balance is
         /// bonded. The bonded amount must be at least the `minimum_balance` specified by
@@ -859,6 +862,8 @@ pub mod pallet {
             }
 
             let controller = T::Lookup::lookup(controller)?;
+
+            ensure!(controller == stash, Error::<T>::ControllerDeprecated);
 
             if <Ledger<T>>::contains_key(&controller) {
                 return Err(Error::<T>::AlreadyPaired.into());
@@ -1272,38 +1277,6 @@ pub mod pallet {
             let ledger = Self::ledger(&controller).ok_or(Error::<T>::NotController)?;
             let stash = &ledger.stash;
             <Payee<T>>::insert(stash, payee);
-            Ok(())
-        }
-
-        /// (Re-)set the controller of a stash.
-        ///
-        /// Effects will be felt instantly (as soon as this function is completed successfully).
-        ///
-        /// The dispatch origin for this call must be _Signed_ by the stash, not the controller.
-        ///
-        /// ## Complexity
-        /// O(1)
-        /// - Independent of the arguments. Insignificant complexity.
-        /// - Contains a limited number of reads.
-        /// - Writes are limited to the `origin` account key.
-        #[pallet::call_index(8)]
-        #[pallet::weight(T::ThisWeightInfo::set_controller())]
-        pub fn set_controller(
-            origin: OriginFor<T>,
-            controller: AccountIdLookupOf<T>,
-        ) -> DispatchResult {
-            let stash = ensure_signed(origin)?;
-            let old_controller = Self::bonded(&stash).ok_or(Error::<T>::NotStash)?;
-            let controller = T::Lookup::lookup(controller)?;
-            if <Ledger<T>>::contains_key(&controller) {
-                return Err(Error::<T>::AlreadyPaired.into());
-            }
-            if controller != old_controller {
-                <Bonded<T>>::insert(&stash, &controller);
-                if let Some(l) = <Ledger<T>>::take(&old_controller) {
-                    <Ledger<T>>::insert(&controller, l);
-                }
-            }
             Ok(())
         }
 

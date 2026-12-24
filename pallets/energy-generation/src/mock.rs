@@ -702,6 +702,14 @@ pub(crate) fn bond(stash: AccountId, val: Balance) {
     ));
 }
 
+/// Bonds `stash` with a separate `controller`, a pair that `bond` itself rejects.
+pub(crate) fn bond_with_controller(stash: AccountId, controller: AccountId, val: Balance) {
+    bond(stash, val);
+    Bonded::<Test>::insert(stash, controller);
+    let ledger = Ledger::<Test>::take(stash).expect("`bond` creates the ledger");
+    Ledger::<Test>::insert(controller, ledger);
+}
+
 pub(crate) fn bond_cooperator(stash: AccountId, val: Balance, target: Vec<(AccountId, Balance)>) {
     bond(stash, val);
     assert_ok!(PowerPlant::cooperate(RuntimeOrigin::signed(stash), target));
