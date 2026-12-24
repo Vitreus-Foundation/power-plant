@@ -133,7 +133,7 @@ pub mod assets {
     }
 
     /// `PUSH1 0 PUSH1 0 REVERT`, the code pallet-revive also reports at its precompiles' addresses.
-    const REVERT_CODE: [u8; 5] = hex_literal::hex!("60006000fd");
+    pub const REVERT_CODE: [u8; 5] = hex_literal::hex!("60006000fd");
 
     /// Writes code that reverts at an asset's ERC-20 precompile address when the asset is created
     /// and removes it when the asset is destroyed.
