@@ -66,7 +66,7 @@ pub mod pallet {
     use super::*;
 
     /// The current storage version.
-    const STORAGE_VERSION: StorageVersion = StorageVersion::new(17);
+    const STORAGE_VERSION: StorageVersion = StorageVersion::new(18);
 
     #[pallet::pallet]
     #[pallet::storage_version(STORAGE_VERSION)]

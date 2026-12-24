@@ -6512,3 +6512,101 @@ mod hold_migration {
         });
     }
 }
+
+mod ledger_migration {
+    use super::*;
+    use crate::migrations::v18::MigrateLedgersToStashes;
+    use frame_support::traits::{GetStorageVersion, OnRuntimeUpgrade};
+
+    type Migration = MigrateLedgersToStashes<Test>;
+
+    #[test]
+    fn ledger_moves_from_controller_to_stash() {
+        ExtBuilder::default().build_and_execute(|| {
+            bond_with_controller(61, 60, 1000);
+            let ledger = PowerPlant::ledger(60).unwrap();
+            let others: Vec<_> = Ledger::<Test>::iter().filter(|(key, _)| *key != 60).collect();
+            StorageVersion::new(17).put::<PowerPlant>();
+
+            Migration::on_runtime_upgrade();
+
+            assert_eq!(PowerPlant::bonded(61), Some(61));
+            assert_eq!(PowerPlant::ledger(61), Some(ledger));
+            assert_eq!(PowerPlant::ledger(60), None);
+            assert_eq!(PowerPlant::payee(61), RewardDestination::Controller);
+            assert_eq!(asset::staked::<Test>(&61), 1000);
+            for (stash, ledger) in others {
+                assert_eq!(PowerPlant::bonded(stash), Some(stash));
+                assert_eq!(PowerPlant::ledger(stash), Some(ledger));
+            }
+            assert_eq!(PowerPlant::on_chain_storage_version(), 18);
+
+            assert_noop!(
+                PowerPlant::unbond(RuntimeOrigin::signed(60), 100),
+                Error::<Test>::NotController
+            );
+            assert_ok!(PowerPlant::unbond(RuntimeOrigin::signed(61), 100));
+        });
+    }
+
+    #[test]
+    fn stashes_controlling_each_other_are_migrated() {
+        ExtBuilder::default().build_and_execute(|| {
+            bond(61, 1000);
+            bond(71, 2000);
+            let (ledger_61, ledger_71) = (Ledger::<Test>::take(61), Ledger::<Test>::take(71));
+            Bonded::<Test>::insert(61, 71);
+            Ledger::<Test>::set(71, ledger_61.clone());
+            Bonded::<Test>::insert(71, 61);
+            Ledger::<Test>::set(61, ledger_71.clone());
+            StorageVersion::new(17).put::<PowerPlant>();
+
+            Migration::on_runtime_upgrade();
+
+            assert_eq!(PowerPlant::bonded(61), Some(61));
+            assert_eq!(PowerPlant::bonded(71), Some(71));
+            assert_eq!(PowerPlant::ledger(61), ledger_61);
+            assert_eq!(PowerPlant::ledger(71), ledger_71);
+        });
+    }
+
+    #[test]
+    fn chain_of_controllers_is_migrated() {
+        ExtBuilder::default().build_and_execute(|| {
+            bond_with_controller(71, 81, 2000);
+            bond_with_controller(61, 71, 1000);
+            let (ledger_61, ledger_71) = (PowerPlant::ledger(71), PowerPlant::ledger(81));
+            // The migration meets 71 first, while the ledger of 61 still sits under its key.
+            let order: Vec<_> =
+                Bonded::<Test>::iter_keys().filter(|s| [61, 71].contains(s)).collect();
+            assert_eq!(order, [71, 61]);
+            StorageVersion::new(17).put::<PowerPlant>();
+
+            Migration::on_runtime_upgrade();
+
+            assert_eq!(PowerPlant::bonded(61), Some(61));
+            assert_eq!(PowerPlant::bonded(71), Some(71));
+            assert_eq!(PowerPlant::ledger(61), ledger_61);
+            assert_eq!(PowerPlant::ledger(71), ledger_71);
+            assert_eq!(PowerPlant::ledger(81), None);
+        });
+    }
+
+    #[test]
+    fn staying_ledger_under_stash_key_stops_migration() {
+        ExtBuilder::default().build_and_execute(|| {
+            bond_with_controller(61, 60, 1000);
+            bond_with_controller(71, 70, 2000);
+            Ledger::<Test>::insert(61, StakingLedger::<Test>::default_from(99));
+            let ledgers: Vec<_> = Ledger::<Test>::iter().collect();
+            StorageVersion::new(17).put::<PowerPlant>();
+
+            Migration::on_runtime_upgrade();
+
+            assert_eq!(PowerPlant::bonded(61), Some(60));
+            assert_eq!(PowerPlant::bonded(71), Some(70));
+            assert_eq!(Ledger::<Test>::iter().collect::<Vec<_>>(), ledgers);
+            assert_eq!(PowerPlant::on_chain_storage_version(), 18);
+        });
+    }
+}
