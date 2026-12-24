@@ -11,6 +11,7 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 
 - Add the `development`, `local_testnet` and `devnet` genesis presets to the `GenesisBuilder` runtime API
 - Add the `RewardFailed` event to `pallet-energy-generation`
+- Add an ERC-20 precompile for each `pallet-assets` asset except VNRG
 
 ### Changed
 
