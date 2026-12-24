@@ -674,8 +674,18 @@ pub mod pallet {
     pub enum Event<T: Config> {
         /// The era energy per stake currency has been set.
         EraEnergyPerStakeCurrencySet { era_index: EraIndex, energy_rate: FixedU128 },
-        /// The cooperator has been rewarded by this amount.
-        Rewarded { stash: T::AccountId, amount: EnergyOf<T> },
+        /// A staker has been rewarded by this amount to this destination.
+        Rewarded { stash: T::AccountId, dest: RewardDestination<T::AccountId>, amount: EnergyOf<T> },
+        /// A staker's reward could not be paid to this destination.
+        ///
+        /// The era still counts as paid out, so the reward is lost. `error` says why the energy
+        /// asset refused the deposit, for example a destination account it can't create.
+        RewardFailed {
+            stash: T::AccountId,
+            dest: RewardDestination<T::AccountId>,
+            amount: EnergyOf<T>,
+            error: DispatchError,
+        },
         /// A staker (validator or cooperator) has been slashed by the given amount.
         Slashed { staker: T::AccountId, amount: slashing::SlashEntityOf<T> },
         /// A slash for the given validator, for the given percentage of their stake, at the given
