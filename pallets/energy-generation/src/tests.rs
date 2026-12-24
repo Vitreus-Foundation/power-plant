@@ -886,8 +886,9 @@ fn double_staking_should_fail() {
 
 #[test]
 fn double_controlling_should_fail() {
-    // The controller of another stash cannot bond as a stash.
-    ExtBuilder::default().build_and_execute(|| {
+    // The controller of another stash cannot bond as a stash. The pair keeps a separate
+    // controller, so `try_state` would fail after the test.
+    ExtBuilder::default().build().execute_with(|| {
         let arbitrary_value = 5;
         bond_with_controller(1, 2, arbitrary_value);
         assert_noop!(
@@ -3105,7 +3106,7 @@ fn garbage_collection_after_slashing() {
             let _ = Balances::slash(&11, Balances::total_balance(&11));
 
             Ledger::<Test>::insert(
-                10,
+                11,
                 StakingLedger {
                     stash: 11,
                     total: 0,
@@ -6633,7 +6634,8 @@ mod ledger_migration {
 
     #[test]
     fn staying_ledger_under_stash_key_stops_migration() {
-        ExtBuilder::default().build_and_execute(|| {
+        // The pairs keep separate controllers, so `try_state` would fail after the test.
+        ExtBuilder::default().build().execute_with(|| {
             bond_with_controller(61, 60, 1000);
             bond_with_controller(71, 70, 2000);
             Ledger::<Test>::insert(61, StakingLedger::<Test>::default_from(99));

@@ -504,7 +504,7 @@ impl ExtBuilder {
         self.balance_factor = factor;
         self
     }
-    fn build(self) -> sp_io::TestExternalities {
+    pub(crate) fn build(self) -> sp_io::TestExternalities {
         sp_tracing::try_init_simple();
         let mut storage = frame_system::GenesisConfig::<Test>::default().build_storage().unwrap();
 
