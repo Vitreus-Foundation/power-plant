@@ -19,11 +19,20 @@ pub type V0217 = (
     V0217Launchpad,
 );
 
-pub type Unreleased = ();
+pub type Unreleased = (
+    frame_support::migrations::RemoveStorage<
+        EnergyGenerationPalletName,
+        CanceledSlashPayoutStorageName,
+        RuntimeDbWeight,
+    >,
+);
 
 parameter_types! {
     pub BalanceUnreserveWeight: Weight =
         <Runtime as pallet_balances::Config>::WeightInfo::force_unreserve();
+    pub EnergyGenerationPalletName: &'static str =
+        <EnergyGeneration as frame_support::traits::PalletInfoAccess>::name();
+    pub const CanceledSlashPayoutStorageName: &'static str = "CanceledSlashPayout";
 }
 
 #[cfg(feature = "mainnet-runtime")]

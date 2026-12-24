@@ -32,11 +32,10 @@ use sp_staking::{
 use sp_std::prelude::*;
 use vitreus_runtime_common::{EraEnergyRateCalculator, EraSessionLookup, OnSessionChange, Staking};
 
-use crate::slashing::NegativeImbalanceOf;
 use crate::{
     asset, log, slashing, weights::WeightInfo, ActiveEraInfo, Cooperations, EnergyDebtOf, EnergyOf,
     Exposure, ExposureOf, Forcing, IndividualExposure, OnVipMembershipHandler, RewardDestination,
-    SessionInterface, StakeOf, StakingLedger, ValidatorPrefs,
+    SessionInterface, StakeNegativeImbalanceOf, StakeOf, StakingLedger, ValidatorPrefs,
 };
 
 use super::pallet::*;
@@ -51,7 +50,7 @@ impl<T: Config> Pallet<T> {
     /// Slash account stake (reason: exit VIP).
     pub fn slash_vip_account(account: &T::AccountId, tax_percent: Perbill) -> DispatchResult {
         let mut ledger_info = Self::ledger(account).ok_or(Error::<T>::NotController)?;
-        let mut slashed_imbalance = NegativeImbalanceOf::<T>::zero();
+        let mut slashed_imbalance = StakeNegativeImbalanceOf::<T>::zero();
         let slash_era = Self::current_era().ok_or(Error::<T>::InvalidEraToSlash)?;
 
         let tax = if Self::is_user_validator(account) {
@@ -441,7 +440,7 @@ impl<T: Config> Pallet<T> {
     pub(crate) fn slash_hold(
         ledger: &mut StakingLedger<T>,
         value: StakeOf<T>,
-    ) -> (NegativeImbalanceOf<T>, StakeOf<T>) {
+    ) -> (StakeNegativeImbalanceOf<T>, StakeOf<T>) {
         let (imbalance, missing) = asset::slash::<T>(&ledger.stash, value);
 
         // `update_ledger` keeps the hold equal to `ledger.total`, so only a bug can make them
@@ -888,20 +887,6 @@ impl<T: Config> Pallet<T> {
         log!(info, "Setting force era mode {:?}.", mode);
         ForceEra::<T>::put(mode);
         Self::deposit_event(Event::<T>::ForceEra { mode });
-    }
-
-    #[cfg(feature = "runtime-benchmarks")]
-    pub fn add_era_stakers(
-        current_era: EraIndex,
-        stash: T::AccountId,
-        exposure: Exposure<T::AccountId, StakeOf<T>>,
-    ) {
-        <ErasStakers<T>>::insert(current_era, &stash, &exposure);
-    }
-
-    #[cfg(feature = "runtime-benchmarks")]
-    pub fn set_slash_reward_fraction(fraction: Perbill) {
-        SlashRewardFraction::<T>::put(fraction);
     }
 
     /// This function will add a cooperator to the `Cooperators` and `Collaborations`.
