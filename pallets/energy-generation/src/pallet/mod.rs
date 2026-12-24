@@ -275,7 +275,7 @@ pub mod pallet {
     #[pallet::unbounded]
     pub type Invulnerables<T: Config> = StorageValue<_, Vec<T::AccountId>, ValueQuery>;
 
-    /// Map from all bonded "stash" accounts to the controller account.
+    /// Map from all bonded stashes to themselves.
     ///
     /// TWOX-NOTE: SAFE since `AccountId` is a secure hash.
     #[pallet::storage]
@@ -300,7 +300,7 @@ pub mod pallet {
     #[pallet::storage]
     pub type MinCommission<T: Config> = StorageValue<_, Perbill, ValueQuery>;
 
-    /// Map from all (unlocked) "controller" accounts to the info regarding the staking.
+    /// Map from all bonded stashes to the info regarding the staking.
     #[pallet::storage]
     #[pallet::getter(fn ledger)]
     pub type Ledger<T: Config> = StorageMap<_, Blake2_128Concat, T::AccountId, StakingLedger<T>>;
@@ -724,7 +724,7 @@ pub mod pallet {
 
     #[pallet::error]
     pub enum Error<T> {
-        /// Not a controller account.
+        /// The account is not a bonded stash.
         NotController,
         /// Not a stash account.
         NotStash,
@@ -905,7 +905,7 @@ pub mod pallet {
         /// Add some extra amount that have appeared in the stash `free_balance` into the balance up
         /// for staking.
         ///
-        /// The dispatch origin for this call must be _Signed_ by the stash, not the controller.
+        /// The dispatch origin for this call must be _Signed_ by the stash.
         ///
         /// Use this if there are additional funds in your stash account that you wish to bond.
         /// Unlike [`bond`](Self::bond) or [`unbond`](Self::unbond) this function does not impose
@@ -948,7 +948,7 @@ pub mod pallet {
         /// period ends. If this leaves an amount actively bonded less than
         /// T::StakeCurrency::minimum_balance(), then it is increased to the full amount.
         ///
-        /// The dispatch origin for this call must be _Signed_ by the controller, not the stash.
+        /// The dispatch origin for this call must be _Signed_ by the stash.
         ///
         /// Once the unlock period is done, you can call `withdraw_unbonded` to actually move
         /// the funds out of management ready for transfer.
@@ -1061,7 +1061,7 @@ pub mod pallet {
         /// This essentially frees up that balance to be used by the stash account to do
         /// whatever it wants.
         ///
-        /// The dispatch origin for this call must be _Signed_ by the controller.
+        /// The dispatch origin for this call must be _Signed_ by the stash.
         ///
         /// Emits `Withdrawn`.
         ///
@@ -1082,11 +1082,11 @@ pub mod pallet {
             Ok(Some(actual_weight).into())
         }
 
-        /// Declare the desire to validate for the origin controller.
+        /// Declare the desire to validate for the origin stash.
         ///
         /// Effects will be felt at the beginning of the next era.
         ///
-        /// The dispatch origin for this call must be _Signed_ by the controller, not the stash.
+        /// The dispatch origin for this call must be _Signed_ by the stash.
         #[pallet::call_index(4)]
         #[pallet::weight(T::ThisWeightInfo::validate())]
         pub fn validate(origin: OriginFor<T>, mut prefs: ValidatorPrefs) -> DispatchResult {
@@ -1137,11 +1137,11 @@ pub mod pallet {
             Ok(())
         }
 
-        /// Declare the desire to cooperate `targets` for the origin controller.
+        /// Declare the desire to cooperate `targets` for the origin stash.
         ///
         /// Effects will be felt at the beginning of the next era.
         ///
-        /// The dispatch origin for this call must be _Signed_ by the controller, not the stash.
+        /// The dispatch origin for this call must be _Signed_ by the stash.
         ///
         /// ## Complexity
         /// - The transaction's complexity is proportional to the size of `targets` (N)
@@ -1237,7 +1237,7 @@ pub mod pallet {
         ///
         /// Effects will be felt at the beginning of the next era.
         ///
-        /// The dispatch origin for this call must be _Signed_ by the controller, not the stash.
+        /// The dispatch origin for this call must be _Signed_ by the stash.
         ///
         /// ## Complexity
         /// - Independent of the arguments. Insignificant complexity.
@@ -1255,11 +1255,11 @@ pub mod pallet {
             Ok(())
         }
 
-        /// (Re-)set the payment target for a controller.
+        /// Set the payment target of the origin stash.
         ///
         /// Effects will be felt instantly (as soon as this function is completed successfully).
         ///
-        /// The dispatch origin for this call must be _Signed_ by the controller, not the stash.
+        /// The dispatch origin for this call must be _Signed_ by the stash.
         ///
         /// ## Complexity
         /// - O(1)
@@ -1511,7 +1511,7 @@ pub mod pallet {
 
         /// Rebond a portion of the stash scheduled to be unlocked.
         ///
-        /// The dispatch origin must be signed by the controller.
+        /// The dispatch origin must be signed by the stash.
         ///
         /// ## Complexity
         /// - Time complexity: O(L), where L is unlocking chunks
@@ -1586,7 +1586,7 @@ pub mod pallet {
         ///
         /// Effects will be felt at the beginning of the next era.
         ///
-        /// The dispatch origin for this call must be _Signed_ by the controller, not the stash.
+        /// The dispatch origin for this call must be _Signed_ by the stash.
         ///
         /// - `who`: A list of cooperator stash accounts who are cooperating this validator which
         ///   should no longer be cooperating this validator.
