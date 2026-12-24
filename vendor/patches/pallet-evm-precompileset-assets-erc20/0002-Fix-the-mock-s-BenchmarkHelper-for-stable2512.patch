@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alexander Pastushenka <a.pastushenka@gmail.com>
+Date: Thu, 24 Dec 2026 23:38:09 +0400
+Subject: [PATCH] Fix the mock's BenchmarkHelper for stable2512
+
+In stable2512, the BenchmarkHelper of pallet-assets takes a second
+parameter for the reserve id, and the mock still implements the trait
+with one. The impl builds only with the runtime-benchmarks feature of
+pallet-assets, which CI turns on in its clippy pass with
+runtime-benchmarks.
+
+Drop it when Moonkit's mock implements the two-parameter trait.
+---
+ src/mock.rs | 4 +++-
+ 1 file changed, 3 insertions(+), 1 deletion(-)
+
+diff --git a/src/mock.rs b/src/mock.rs
+index 0e791fde0238177d28d5392c167b0bf1cdbfd10b..55bee321b7b216886aae7949241dde0b5529c5bd 100644
+--- a/src/mock.rs
++++ b/src/mock.rs
+@@ -201,13 +201,15 @@ type ForeignAssetInstance = pallet_assets::Instance1;
+ // Required for runtime benchmarks
+ pallet_assets::runtime_benchmarks_enabled! {
+ 	pub struct BenchmarkHelper;
+-	impl<AssetIdParameter> pallet_assets::BenchmarkHelper<AssetIdParameter> for BenchmarkHelper
++	impl<AssetIdParameter> pallet_assets::BenchmarkHelper<AssetIdParameter, ()> for BenchmarkHelper
+ 	where
+ 		AssetIdParameter: From<u128>,
+ 	{
+ 		fn create_asset_id_parameter(id: u32) -> AssetIdParameter {
+ 			(id as u128).into()
+ 		}
++
++		fn create_reserve_id_parameter(_id: u32) {}
+ 	}
+ }
+ 
