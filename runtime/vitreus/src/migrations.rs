@@ -25,6 +25,7 @@ pub type Unreleased = (
         CanceledSlashPayoutStorageName,
         RuntimeDbWeight,
     >,
+    assets_evm_revert_code::WriteAssetsEvmRevertCode,
 );
 
 parameter_types! {
@@ -76,6 +77,63 @@ mod launchpad_asset_cursor {
                 pallet_launchpad::NextAssetId::<Runtime>::get().is_none_or(in_launch_range),
                 "The launchpad asset id cursor lies outside the launch token range"
             );
+            Ok(())
+        }
+    }
+}
+
+mod assets_evm_revert_code {
+    use super::*;
+    use crate::precompiles::assets::{asset_precompile_address, REVERT_CODE};
+    use frame_support::traits::{Defensive, OnRuntimeUpgrade};
+    use pallet_evm::AccountCodes;
+
+    /// Gives the assets that existed before [`EvmRevertCode`] the revert code it writes at a new
+    /// asset's ERC-20 precompile address.
+    ///
+    /// [`EvmRevertCode`]: crate::precompiles::assets::EvmRevertCode
+    pub struct WriteAssetsEvmRevertCode;
+    impl OnRuntimeUpgrade for WriteAssetsEvmRevertCode {
+        fn on_runtime_upgrade() -> Weight {
+            let db = <Runtime as frame_system::Config>::DbWeight::get();
+            let mut weight = Weight::zero();
+
+            for id in pallet_assets::Asset::<Runtime>::iter_keys() {
+                weight.saturating_accrue(db.reads(1));
+                let Some(address) = asset_precompile_address(id) else {
+                    continue;
+                };
+
+                weight.saturating_accrue(db.reads(1));
+                let code = AccountCodes::<Runtime>::get(address);
+                if code.is_empty() {
+                    let _ = EVM::create_account(address, REVERT_CODE.to_vec(), None)
+                        .defensive_proof("Writing code with no caller can't fail");
+                    // `create_account` takes 2 reads and 3 writes. If it creates the account,
+                    // `NacManaging` mints a NAC NFT for it with up to 8 reads and 8 writes more.
+                    weight.saturating_accrue(db.reads_writes(2 + 8, 3 + 8));
+                    log::info!("Wrote the revert code at the ERC-20 precompile of asset {id}");
+                } else if code != REVERT_CODE {
+                    log::error!(
+                        "The ERC-20 precompile address of asset {id} holds code other than the \
+                         revert code"
+                    );
+                }
+            }
+
+            weight
+        }
+
+        #[cfg(feature = "try-runtime")]
+        fn post_upgrade(_state: Vec<u8>) -> Result<(), sp_runtime::TryRuntimeError> {
+            for id in pallet_assets::Asset::<Runtime>::iter_keys() {
+                if let Some(address) = asset_precompile_address(id) {
+                    frame_support::ensure!(
+                        AccountCodes::<Runtime>::get(address) == REVERT_CODE,
+                        "An asset's ERC-20 precompile address holds no revert code"
+                    );
+                }
+            }
             Ok(())
         }
     }
