@@ -384,6 +384,7 @@ impl pallet_energy_generation::Config for Test {
     type SlashDeferDuration = SlashDeferDuration;
     type AdminOrigin = EnsureOneOrRoot;
     type SessionInterface = Self;
+    type ReputationInterface = Reputation;
     type EraEnergyRateCalculator = ();
     type MaxCooperatorRewardedPerValidator = ConstU32<64>;
     type MaxUnlockingChunks = MaxUnlockingChunks;

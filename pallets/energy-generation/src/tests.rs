@@ -267,10 +267,10 @@ fn rewards_should_work() {
         let init_rep_11 = ReputationPallet::reputation(11).unwrap().reputation.points();
         let init_rep_21 = ReputationPallet::reputation(21).unwrap().reputation.points();
 
-        Pallet::<Test>::reward_by_ids(vec![(11, 50.into())]);
-        Pallet::<Test>::reward_by_ids(vec![(11, 50.into())]);
+        reward_by_ids(vec![(11, 50.into())]);
+        reward_by_ids(vec![(11, 50.into())]);
         // This is the second validator of the current elected set.
-        Pallet::<Test>::reward_by_ids(vec![(21, 50.into())]);
+        reward_by_ids(vec![(21, 50.into())]);
 
         assert_eq!(
             *ReputationPallet::reputation(11).unwrap().reputation.points() - 100,
@@ -340,7 +340,7 @@ fn rewards_should_work() {
         assert_eq_error_rate!(Balances::total_balance(&101), init_balance_101, 2);
 
         assert_eq_uvec!(Session::validators(), [21, 11]);
-        Pallet::<Test>::reward_by_ids(vec![(11, 1.into())]);
+        reward_by_ids(vec![(11, 1.into())]);
 
         mock::start_active_era(2);
         let total_payout_1 = total_payout_for_era(1);
@@ -669,8 +669,8 @@ fn cooperating_and_rewards_should_work() {
                 vec![(21, 200), (11, 150), (41, 525)]
             ));
 
-            PowerPlant::reward_by_ids(vec![(41, 1.into())]);
-            PowerPlant::reward_by_ids(vec![(21, 1.into())]);
+            reward_by_ids(vec![(41, 1.into())]);
+            reward_by_ids(vec![(21, 1.into())]);
 
             mock::start_active_era(1);
             let total_payout_0 = total_payout_for_era(0);
@@ -719,8 +719,8 @@ fn cooperating_and_rewards_should_work() {
                 },
             );
 
-            PowerPlant::reward_by_ids(vec![(21, 2.into())]);
-            PowerPlant::reward_by_ids(vec![(11, 1.into())]);
+            reward_by_ids(vec![(21, 2.into())]);
+            reward_by_ids(vec![(11, 1.into())]);
 
             mock::start_active_era(2);
             let total_payout_1 = total_payout_for_era(1);
@@ -1364,7 +1364,7 @@ fn reward_destination_works() {
 
         // Compute total payout now for whole duration as other parameter won't change
         let total_payout_0 = total_payout_for_era(0);
-        Pallet::<Test>::reward_by_ids(vec![(11, 1000.into())]);
+        reward_by_ids(vec![(11, 1000.into())]);
 
         mock::make_all_reward_payment(0);
         let total_stake = ErasTotalStake::<Test>::get(0);
@@ -1382,7 +1382,7 @@ fn reward_destination_works() {
         mock::start_active_era(2);
         // Compute total payout now for whole duration as other parameter won't change
         let total_payout_1 = total_payout_for_era(1);
-        Pallet::<Test>::reward_by_ids(vec![(11, 1000.into())]);
+        reward_by_ids(vec![(11, 1000.into())]);
 
         mock::make_all_reward_payment(1);
 
@@ -1406,7 +1406,7 @@ fn reward_destination_works() {
         mock::start_active_era(3);
         // Compute total payout now for whole duration as other parameter won't change
         let total_payout_2 = total_payout_for_era(2);
-        Pallet::<Test>::reward_by_ids(vec![(11, 1000.into())]);
+        reward_by_ids(vec![(11, 1000.into())]);
 
         mock::make_all_reward_payment(2);
         let total_stake = ErasTotalStake::<Test>::get(2);
@@ -1447,7 +1447,7 @@ fn validator_payment_prefs_work() {
         let balance_era_1_100 = Assets::balance(VNRG::get(), 100);
 
         let exposure_1 = PowerPlant::eras_stakers(active_era(), 11);
-        // PowerPlant::reward_by_ids(vec![(11, 1.into())]);
+        // reward_by_ids(vec![(11, 1.into())]);
 
         mock::start_active_era(2);
         let total_payout_1 = total_payout_for_era(1);
@@ -4248,15 +4248,15 @@ fn claim_reward_at_the_last_era_and_no_double_claim_and_invalid_claim() {
         Payee::<Test>::insert(11, RewardDestination::Controller);
         Payee::<Test>::insert(101, RewardDestination::Controller);
 
-        Pallet::<Test>::reward_by_ids(vec![(11, 1.into())]);
+        reward_by_ids(vec![(11, 1.into())]);
 
         mock::start_active_era(1);
 
-        Pallet::<Test>::reward_by_ids(vec![(11, 1.into())]);
+        reward_by_ids(vec![(11, 1.into())]);
 
         mock::start_active_era(2);
 
-        Pallet::<Test>::reward_by_ids(vec![(11, 1.into())]);
+        reward_by_ids(vec![(11, 1.into())]);
 
         mock::start_active_era(HistoryDepth::get() + 1);
 
@@ -4343,7 +4343,7 @@ fn six_session_delay() {
         assert_eq!(active_era(), init_active_era);
 
         // Reward current era
-        PowerPlant::reward_by_ids(vec![(11, 1.into())]);
+        reward_by_ids(vec![(11, 1.into())]);
 
         // New active era is triggered here.
         <PowerPlant as SessionManager<_>>::end_session(init_session + 2);
@@ -4359,7 +4359,7 @@ fn six_session_delay() {
         assert_eq!(active_era(), init_active_era + 1);
 
         // Reward current era
-        PowerPlant::reward_by_ids(vec![(21, 2.into())]);
+        reward_by_ids(vec![(21, 2.into())]);
 
         // New active era is triggered here.
         <PowerPlant as SessionManager<_>>::end_session(init_session + 5);
@@ -4397,7 +4397,7 @@ fn test_max_cooperator_rewarded_per_validator_and_cant_steal_someone_else_reward
 
         assert_eq!(exposure.others.len() as u32, cooperators_num);
 
-        Pallet::<Test>::reward_by_ids(vec![(1011, 1.into())]);
+        reward_by_ids(vec![(1011, 1.into())]);
 
         mock::start_active_era(3);
 
@@ -4454,7 +4454,7 @@ fn test_payout_stakers() {
             payout_part = payout_part + coop_part.into();
         }
 
-        PowerPlant::reward_by_ids(vec![(11, 1.into())]);
+        reward_by_ids(vec![(11, 1.into())]);
 
         mock::start_active_era(2);
 
@@ -4496,7 +4496,7 @@ fn test_payout_stakers() {
         );
 
         for i in 3..16 {
-            PowerPlant::reward_by_ids(vec![(11, 1.into())]);
+            reward_by_ids(vec![(11, 1.into())]);
 
             let pre_payout_total_issuance = Assets::total_supply(VNRG::get());
 
@@ -4532,7 +4532,7 @@ fn test_payout_stakers() {
         let expected_last_reward_era = last_era - 1;
         let expected_start_reward_era = last_era - history_depth;
         for i in 16..=last_era {
-            PowerPlant::reward_by_ids(vec![(11, 1.into())]);
+            reward_by_ids(vec![(11, 1.into())]);
             mock::start_active_era(i);
             // compute and ensure the reward amount is greater than zero.
             let _ = total_payout_for_era(i - 1);
@@ -4700,7 +4700,7 @@ fn payout_stakers_handles_weight_refund() {
         start_active_era(1);
 
         // Reward just the validator.
-        PowerPlant::reward_by_ids(vec![(11, 1.into())]);
+        reward_by_ids(vec![(11, 1.into())]);
 
         // Add some `half_max_nom_rewarded` cooperators who will start backing the validator in the
         // next era.
@@ -4739,7 +4739,7 @@ fn payout_stakers_handles_weight_refund() {
         assert_eq!(extract_actual_weight(&result, &info), half_max_coop_rewarded_weight);
 
         // Reward the validator and its cooperators.
-        PowerPlant::reward_by_ids(vec![(11, 1.into())]);
+        reward_by_ids(vec![(11, 1.into())]);
 
         // Era 4
         start_active_era(4);
@@ -4768,7 +4768,7 @@ fn payout_stakers_handles_weight_refund() {
         // We now have `max_nom_rewarded` cooperators actively cooperating our validator.
 
         // Reward the validator so we can collect for everyone in the next era.
-        PowerPlant::reward_by_ids(vec![(11, 1.into())]);
+        reward_by_ids(vec![(11, 1.into())]);
 
         // Era 6
         start_active_era(6);

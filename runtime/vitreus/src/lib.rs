@@ -812,6 +812,7 @@ impl pallet_energy_generation::Config for Runtime {
     type Reward = ();
     type RuntimeHoldReason = RuntimeHoldReason;
     type SessionInterface = Self;
+    type ReputationInterface = Reputation;
     type SessionsPerEra = SessionsPerEra;
     type DisablingStrategy = pallet_energy_generation::UpToLimitDisablingStrategy;
     type Slash = ResolveTo<pallet_treasury::TreasuryAccountId<Runtime>, Balances>;

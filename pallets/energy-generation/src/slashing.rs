@@ -47,7 +47,7 @@ use frame_support::{
         Defensive, OnUnbalanced,
     },
 };
-use pallet_reputation::{Reputation, ReputationPoint, ReputationRecord, RANKS_PER_TIER};
+use pallet_reputation::{Reputation, ReputationInterface, ReputationPoint, RANKS_PER_TIER};
 use parity_scale_codec::{Decode, DecodeWithMemTracking, Encode, FullCodec, MaxEncodedLen};
 use scale_info::TypeInfo;
 use sp_runtime::{
@@ -429,13 +429,10 @@ pub(crate) fn compute_slash<T: Config>(
     let mut val_slashed = Zero::zero();
 
     // is the slash amount here a maximum for the era?
-    let reputation_record = pallet_reputation::AccountReputation::<T>::get(params.stash)
-        .unwrap_or(ReputationRecord::with_now::<T>());
-    let max_slash =
-        SlashEntityOf::<T>::max_slash_amount(&reputation_record.reputation, params.exposure.own);
+    let reputation = T::ReputationInterface::reputation(params.stash);
+    let max_slash = SlashEntityOf::<T>::max_slash_amount(&reputation, params.exposure.own);
     // used for calculating real validator loss as denominator.
-    let current_values =
-        SlashEntityOf::<T>::new(reputation_record.reputation.points(), params.exposure.own);
+    let current_values = SlashEntityOf::<T>::new(reputation.points(), params.exposure.own);
     let own_slash: SlashEntityOf<T> = max_slash * params.slash;
     if own_slash.is_any_zero() {
         // kick out the validator even if they won't be slashed,
@@ -570,9 +567,7 @@ fn slash_cooperators<T: Config>(
         // the era slash of a cooperator always grows, if the validator had a new max slash for the
         // era.
         let era_slash = {
-            let reputation = pallet_reputation::AccountReputation::<T>::get(stash)
-                .map(|r| r.reputation.points())
-                .unwrap_or_default();
+            let reputation = T::ReputationInterface::reputation(stash).points();
             let own_slash_prior =
                 SlashEntityOf::<T>::new(reputation, cooperator.value) * prior_slash_p;
             let own_slash = SlashEntityOf::<T>::new(reputation, cooperator.value) * validator_loss;
@@ -812,7 +807,7 @@ pub fn do_slash<T: Config>(
         <Pallet<T>>::adjust_cooperator_targets(stash, ledger.active);
     }
     value.stake = stake_value;
-    <pallet_reputation::Pallet<T>>::do_slash(stash, value.reputation)?;
+    T::ReputationInterface::slash(stash, value.reputation)?;
 
     // trigger the event
     <Pallet<T>>::deposit_event(super::Event::<T>::Slashed { staker: stash.clone(), amount: value });
@@ -875,7 +870,7 @@ fn pay_reporters<T: Config>(
     let reputation_per_reporter: ReputationPoint = (prop * *reputation_reward).into();
     let stake_per_reporter = prop * stake_reward.peek();
     for reporter in reporters {
-        pallet_reputation::Pallet::<T>::increase_creating(reporter, reputation_per_reporter);
+        T::ReputationInterface::increase_creating(reporter, reputation_per_reporter);
 
         let (reporter_reward, rest) = stake_reward.split(stake_per_reporter);
         stake_reward = rest;

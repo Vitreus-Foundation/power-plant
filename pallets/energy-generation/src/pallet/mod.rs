@@ -29,7 +29,7 @@ use frame_support::{
     weights::Weight,
 };
 use frame_system::{ensure_root, ensure_signed, pallet_prelude::*};
-use pallet_reputation::{ReputationPoint, ReputationRecord, ReputationTier};
+use pallet_reputation::{ReputationInterface, ReputationPoint, ReputationTier};
 use parity_scale_codec::Codec;
 use sp_runtime::{
     traits::{AtLeast32BitUnsigned, Convert, SaturatedConversion, StaticLookup, Zero},
@@ -87,7 +87,7 @@ pub mod pallet {
     }
 
     #[pallet::config]
-    pub trait Config: frame_system::Config + pallet_reputation::Config {
+    pub trait Config: frame_system::Config {
         /// The staking currency.
         type StakeCurrency: fungible::Inspect<Self::AccountId, Balance = Self::StakeBalance>
             + fungible::Mutate<Self::AccountId>
@@ -174,6 +174,9 @@ pub mod pallet {
 
         /// Interface for interacting with a session pallet.
         type SessionInterface: SessionInterface<Self::AccountId>;
+
+        /// Interface for reading and changing the reputation of accounts.
+        type ReputationInterface: ReputationInterface<Self::AccountId>;
 
         /// A type that calculates energy generation for the era that has just ended.
         type EraEnergyRateCalculator: EraEnergyRateCalculator<EnergyOf<Self>>;
@@ -1182,8 +1185,7 @@ pub mod pallet {
 
             let old =
                 Cooperators::<T>::get(stash).map_or_else(BTreeMap::new, |x| x.targets.into_inner());
-            let record = pallet_reputation::Pallet::<T>::reputation(stash)
-                .unwrap_or_else(ReputationRecord::with_now::<T>);
+            let reputation = T::ReputationInterface::reputation(stash);
 
             let targets: BoundedBTreeMap<_, _, _> = targets
                 .into_iter()
@@ -1191,8 +1193,7 @@ pub mod pallet {
                 .map(|(n, s)| {
                     n.and_then(|n| {
                         let target = Validators::<T>::get(&n);
-                        if !Self::is_legit_for_collab(&n)
-                            || target.min_coop_reputation > record.reputation
+                        if !Self::is_legit_for_collab(&n) || target.min_coop_reputation > reputation
                         {
                             Err(Error::<T>::ReputationTooLow.into())
                         } else if old.contains_key(&n) || target.collaborative {

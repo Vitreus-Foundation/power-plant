@@ -19,7 +19,7 @@ use frame_support::{
 use frame_system::pallet_prelude::BlockNumberFor;
 use scale_info::prelude::*;
 
-use pallet_reputation::{ReputationPoint, ReputationRecord};
+use pallet_reputation::{ReputationInterface, ReputationPoint};
 use pallet_session::historical;
 use sp_runtime::{
     traits::{Convert, One, Saturating, Zero},
@@ -151,14 +151,10 @@ impl<T: Config> Pallet<T> {
 
     /// Checks if the account has enough reputation to be a validator.
     pub fn is_legit_for_validator(stash: &T::AccountId) -> bool {
-        match pallet_reputation::AccountReputation::<T>::get(stash) {
-            Some(record) => record
-                .reputation
-                .tier()
-                .map(|tier| tier >= T::ValidatorReputationTier::get())
-                .unwrap_or(false),
-            None => false,
-        }
+        T::ReputationInterface::reputation(stash)
+            .tier()
+            .map(|tier| tier >= T::ValidatorReputationTier::get())
+            .unwrap_or(false)
     }
 
     /// Minimum stake to be a validator depends on NAC level.
@@ -188,14 +184,10 @@ impl<T: Config> Pallet<T> {
 
     /// Check if the account has enough reputation for collaborative staking.
     pub fn is_legit_for_collab(stash: &T::AccountId) -> bool {
-        match pallet_reputation::AccountReputation::<T>::get(stash) {
-            Some(record) => record
-                .reputation
-                .tier()
-                .map(|tier| tier >= T::CollaborativeValidatorReputationTier::get())
-                .unwrap_or(false),
-            None => false,
-        }
+        T::ReputationInterface::reputation(stash)
+            .tier()
+            .map(|tier| tier >= T::CollaborativeValidatorReputationTier::get())
+            .unwrap_or(false)
     }
 
     pub(crate) fn check_reputation_validator(acc: &T::AccountId) {
@@ -214,10 +206,7 @@ impl<T: Config> Pallet<T> {
 
     pub(crate) fn check_reputation_cooperator(validator: &T::AccountId, cooperator: &T::AccountId) {
         let prefs = Self::validators(validator);
-        let record = pallet_reputation::AccountReputation::<T>::get(cooperator)
-            .unwrap_or_else(ReputationRecord::with_now::<T>);
-
-        if prefs.min_coop_reputation > record.reputation {
+        if prefs.min_coop_reputation > T::ReputationInterface::reputation(cooperator) {
             Self::chill_stash(cooperator);
         }
     }
@@ -258,18 +247,6 @@ impl<T: Config> Pallet<T> {
         }
 
         Ok(used_weight)
-    }
-
-    /// In the original `pallet_staking` this method applies points to calculate rewards when the
-    /// era is finished.
-    ///
-    /// But we use repuation instead of points. Also, it's not per era, but for the whole time.
-    pub fn reward_by_ids(
-        validators_points: impl IntoIterator<Item = (T::AccountId, ReputationPoint)>,
-    ) {
-        for (validator, points) in validators_points.into_iter() {
-            pallet_reputation::Pallet::<T>::increase_creating(&validator, points);
-        }
     }
 
     pub(super) fn do_payout_stakers(
@@ -495,8 +472,7 @@ impl<T: Config> Pallet<T> {
     /// Plan a new session potentially trigger a new era.
     fn new_session(session_index: SessionIndex) -> Option<Vec<T::AccountId>> {
         // In any case we update reputation per each session.
-        // TODO: replace with an associated type in Config
-        pallet_reputation::Pallet::<T>::update_points_for_time();
+        T::ReputationInterface::update_points_for_time();
 
         if let Some(current_era) = Self::current_era() {
             // Initial era has been set.
@@ -782,10 +758,8 @@ impl<T: Config> Pallet<T> {
                         .iter()
                         .cloned()
                         .filter_map(|who| {
-                            let record = pallet_reputation::Pallet::<T>::reputation(&who)
-                                .unwrap_or_else(ReputationRecord::with_now::<T>);
-
-                            if record.reputation >= prefs.min_coop_reputation {
+                            if T::ReputationInterface::reputation(&who) >= prefs.min_coop_reputation
+                            {
                                 let value = Self::cooperators(&who)
                                     .and_then(|collab| collab.targets.get(&validator).cloned())?;
 
@@ -1223,15 +1197,7 @@ where
 {
     fn note_author(author: T::AccountId) {
         let reward = Self::calculate_block_authoring_reward();
-        if let Err(e) = <pallet_reputation::Pallet<T>>::do_increase_points(&author, reward) {
-            pallet_reputation::Pallet::<T>::deposit_event(
-                pallet_reputation::Event::<T>::ReputationIncreaseFailed {
-                    account: author,
-                    error: e,
-                    points: reward,
-                },
-            );
-        }
+        T::ReputationInterface::increase_existing(&author, reward);
     }
 }
 
