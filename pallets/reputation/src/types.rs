@@ -286,22 +286,19 @@ impl ReputationTier {
                 ReputationPoint::from_rank(relative_to.tier_index() * RANKS_PER_TIER + 1);
 
             if new_points < first_rank_points && new_points > zero_threshold {
-                return Some(Self::with_zero_rank(relative_to.tier_index()));
+                return Some(relative_to.with_zero_rank());
             }
         }
 
         Self::try_from_rank(new_rank)
     }
 
-    /// Init tier with zero rank.
-    ///
-    /// The argument is the index of the tier (Vanguard, Trailblazer or Ultramodern).
-    pub fn with_zero_rank(tier_index: u8) -> Self {
-        match tier_index {
-            0 => Self::Vanguard(0),
-            1 => Self::Trailblazer(0),
-            2 => Self::Ultramodern(0),
-            _ => unreachable!("There are only 3 tiers"),
+    /// The same tier with zero rank.
+    pub fn with_zero_rank(&self) -> Self {
+        match self {
+            Self::Vanguard(_) => Self::Vanguard(0),
+            Self::Trailblazer(_) => Self::Trailblazer(0),
+            Self::Ultramodern(_) => Self::Ultramodern(0),
         }
     }
 }
