@@ -43,7 +43,7 @@ const RANKS_PER_U3: u8 = 9;
 /// The number of ranks per tier.
 pub const RANKS_PER_TIER: u8 = 3;
 
-/// The reputation type has the amount of reputation (called `points`) and when it was updated.
+/// The reputation of an account, as [`AccountReputation`](crate::AccountReputation) stores it.
 #[derive(
     Clone,
     Encode,
@@ -57,9 +57,9 @@ pub const RANKS_PER_TIER: u8 = 3;
 )]
 #[cfg_attr(test, derive(Debug))]
 pub struct ReputationRecord {
-    /// The amount of reputation.
+    /// The points and the tier.
     pub reputation: Reputation,
-    /// When the reputation was updated.
+    /// The block number up to which the points for time are added.
     pub updated: u64,
 }
 
@@ -253,7 +253,7 @@ impl ReputationTier {
 
     /// Init tier with rank relative to the given tier.
     ///
-    /// If tier felt lower than **Vanguard 1**, it'll return `None`.
+    /// If tier fell lower than **Vanguard 1**, it'll return `None`.
     fn with_rank_relative_to(
         relative_to: &Option<Self>,
         new_points: ReputationPoint,
