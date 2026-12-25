@@ -15,10 +15,18 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 ### Changed
 
 - Report the reward destination in the `Rewarded` event of `pallet-energy-generation`
+- Make every stash its own controller in `pallet-energy-generation` and reject other controllers in `bond`
+- Rename the `controller` argument of the `chill_other` and `force_chill` calls to `stash` in `pallet-energy-generation`
+- Rename the `controller` field of the `Cooperated` event to `stash` in `pallet-energy-generation`
 
 ### Removed
 
 - Remove unused errors and storage items from `pallet-energy-generation`
+- Remove the `set_controller` call from `pallet-energy-generation`
+
+### Fixed
+
+- Pay rewards of a cooperator that withdrew its whole stake before the payout in `pallet-energy-generation`
 
 ## [217] - 2026-12-22
 

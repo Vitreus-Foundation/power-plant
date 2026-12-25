@@ -419,7 +419,7 @@ pub struct ExtBuilder {
     balance_factor: Balance,
     status: BTreeMap<AccountId, StakerStatus<AccountId, Balance>>,
     stakes: BTreeMap<AccountId, Balance>,
-    stakers: Vec<(AccountId, AccountId, Balance, StakerStatus<AccountId, Balance>)>,
+    stakers: Vec<(AccountId, Balance, StakerStatus<AccountId, Balance>)>,
     energy_per_stake_currency: Balance,
     block_authoring_reward: ReputationPoint,
 }
@@ -522,11 +522,10 @@ impl ExtBuilder {
     pub fn add_staker(
         mut self,
         stash: AccountId,
-        ctrl: AccountId,
         stake: Balance,
         status: StakerStatus<AccountId, Balance>,
     ) -> Self {
-        self.stakers.push((stash, ctrl, stake, status));
+        self.stakers.push((stash, stake, status));
         self
     }
     pub fn balance_factor(mut self, factor: Balance) -> Self {
@@ -614,34 +613,30 @@ impl ExtBuilder {
         let mut stakers = vec![];
         if self.has_stakers {
             stakers = vec![
-                // (stash, ctrl, stake, status)
+                // (stash, stake, status)
                 // these two will be elected in the default test where we elect 2.
-                (10, 10, self.balance_factor * 1000, StakerStatus::Validator),
-                (20, 20, self.balance_factor * 500, StakerStatus::Validator),
+                (10, self.balance_factor * 1000, StakerStatus::Validator),
+                (20, self.balance_factor * 500, StakerStatus::Validator),
                 // a loser validator
-                (30, 30, self.balance_factor * 500, StakerStatus::Validator),
+                (30, self.balance_factor * 500, StakerStatus::Validator),
                 // an idle validator
-                (40, 40, self.balance_factor * 1000, StakerStatus::Idle),
+                (40, self.balance_factor * 1000, StakerStatus::Idle),
             ];
             // optionally add a cooperator
             match self.cooperate {
                 CooperateSelector::CooperateWithDefault => stakers.push((
                     100,
-                    100,
                     self.balance_factor * 500,
                     StakerStatus::Cooperator(vec![(10, 200), (20, 300)]),
                 )),
-                CooperateSelector::CooperateWith(target) => stakers.push((
-                    100,
-                    100,
-                    self.balance_factor * 500,
-                    StakerStatus::Cooperator(target),
-                )),
+                CooperateSelector::CooperateWith(target) => {
+                    stakers.push((100, self.balance_factor * 500, StakerStatus::Cooperator(target)))
+                },
                 CooperateSelector::NoCooperate => (),
             }
             // replaced any of the stakes if needed.
             self.stakes.into_iter().for_each(|(stash, stake)| {
-                let (_, _, ref mut prev_stake, _) = stakers
+                let (_, ref mut prev_stake, _) = stakers
                     .iter_mut()
                     .find(|s| s.0 == stash)
                     .expect("set_stake staker should exits; qed.");

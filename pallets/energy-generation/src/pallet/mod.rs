@@ -66,7 +66,7 @@ pub mod pallet {
     use super::*;
 
     /// The current storage version.
-    const STORAGE_VERSION: StorageVersion = StorageVersion::new(17);
+    const STORAGE_VERSION: StorageVersion = StorageVersion::new(18);
 
     #[pallet::pallet]
     #[pallet::storage_version(STORAGE_VERSION)]
@@ -269,7 +269,7 @@ pub mod pallet {
     #[pallet::unbounded]
     pub type Invulnerables<T: Config> = StorageValue<_, Vec<T::AccountId>, ValueQuery>;
 
-    /// Map from all bonded "stash" accounts to the controller account.
+    /// Map from all bonded stashes to themselves.
     ///
     /// TWOX-NOTE: SAFE since `AccountId` is a secure hash.
     #[pallet::storage]
@@ -294,7 +294,7 @@ pub mod pallet {
     #[pallet::storage]
     pub type MinCommission<T: Config> = StorageValue<_, Perbill, ValueQuery>;
 
-    /// Map from all (unlocked) "controller" accounts to the info regarding the staking.
+    /// Map from all bonded stashes to the info regarding the staking.
     #[pallet::storage]
     #[pallet::getter(fn ledger)]
     pub type Ledger<T: Config> = StorageMap<_, Blake2_128Concat, T::AccountId, StakingLedger<T>>;
@@ -585,12 +585,7 @@ pub mod pallet {
         pub force_era: Forcing,
         pub slash_reward_fraction: Perbill,
         #[allow(clippy::type_complexity)]
-        pub stakers: Vec<(
-            T::AccountId,
-            T::AccountId,
-            StakeOf<T>,
-            crate::StakerStatus<T::AccountId, StakeOf<T>>,
-        )>,
+        pub stakers: Vec<(T::AccountId, StakeOf<T>, crate::StakerStatus<T::AccountId, StakeOf<T>>)>,
         pub disable_collaboration: bool,
         pub min_commission: Perbill,
         pub min_cooperator_bond: StakeOf<T>,
@@ -623,7 +618,7 @@ pub mod pallet {
                 MaxCooperatorsCount::<T>::put(x);
             }
 
-            for &(ref stash, ref controller, balance, ref status) in &self.stakers {
+            for &(ref stash, balance, ref status) in &self.stakers {
                 crate::log!(
                     trace,
                     "inserting genesis staker: {:?} => {:?} => {:?}",
@@ -637,7 +632,7 @@ pub mod pallet {
                 );
                 frame_support::assert_ok!(<Pallet<T>>::bond(
                     T::RuntimeOrigin::from(Some(stash.clone()).into()),
-                    T::Lookup::unlookup(controller.clone()),
+                    T::Lookup::unlookup(stash.clone()),
                     balance,
                     RewardDestination::default(),
                 ));
@@ -646,7 +641,7 @@ pub mod pallet {
                     !self.disable_collaboration && Pallet::<T>::is_legit_for_collab(stash);
                 frame_support::assert_ok!(match status {
                     crate::StakerStatus::Validator => <Pallet<T>>::validate(
-                        T::RuntimeOrigin::from(Some(controller.clone()).into()),
+                        T::RuntimeOrigin::from(Some(stash.clone()).into()),
                         ValidatorPrefs {
                             collaborative,
                             commission: self.min_commission,
@@ -654,7 +649,7 @@ pub mod pallet {
                         },
                     ),
                     crate::StakerStatus::Cooperator(votes) => <Pallet<T>>::cooperate(
-                        T::RuntimeOrigin::from(Some(controller.clone()).into()),
+                        T::RuntimeOrigin::from(Some(stash.clone()).into()),
                         votes.iter().map(|(l, s)| (T::Lookup::unlookup(l.clone()), *s)).collect(),
                     ),
                     _ => Ok(()),
@@ -698,7 +693,7 @@ pub mod pallet {
         /// An account has unbonded this amount.
         Unbonded { stash: T::AccountId, amount: StakeOf<T> },
         /// An account has unbonded this amount.
-        Cooperated { controller: T::AccountId, targets: Vec<(AccountIdLookupOf<T>, StakeOf<T>)> },
+        Cooperated { stash: T::AccountId, targets: Vec<(AccountIdLookupOf<T>, StakeOf<T>)> },
         /// An account has called `withdraw_unbonded` and removed unbonding chunks worth `Balance`
         /// from the unlocking queue.
         Withdrawn { stash: T::AccountId, amount: StakeOf<T> },
@@ -718,7 +713,7 @@ pub mod pallet {
 
     #[pallet::error]
     pub enum Error<T> {
-        /// Not a controller account.
+        /// The account is not a bonded stash.
         NotController,
         /// Not a stash account.
         NotStash,
@@ -726,6 +721,8 @@ pub mod pallet {
         AlreadyBonded,
         /// Controller is already paired.
         AlreadyPaired,
+        /// The controller is not the stash. Each stash is its own controller, so pass the stash.
+        ControllerDeprecated,
         /// Targets cannot be empty.
         EmptyTargets,
         /// Slash record index out of bounds.
@@ -822,7 +819,8 @@ pub mod pallet {
     impl<T: Config> Pallet<T> {
         /// Take the origin account as a stash and put `value` of its balance on hold.
         ///
-        /// `controller` will be the account that controls it.
+        /// `controller` must be the stash itself. Any other account fails with
+        /// `ControllerDeprecated`.
         ///
         /// The stash keeps the existential deposit free, so at most the rest of its free balance is
         /// bonded. The bonded amount must be at least the `minimum_balance` specified by
@@ -853,6 +851,8 @@ pub mod pallet {
             }
 
             let controller = T::Lookup::lookup(controller)?;
+
+            ensure!(controller == stash, Error::<T>::ControllerDeprecated);
 
             if <Ledger<T>>::contains_key(&controller) {
                 return Err(Error::<T>::AlreadyPaired.into());
@@ -894,7 +894,7 @@ pub mod pallet {
         /// Add some extra amount that have appeared in the stash `free_balance` into the balance up
         /// for staking.
         ///
-        /// The dispatch origin for this call must be _Signed_ by the stash, not the controller.
+        /// The dispatch origin for this call must be _Signed_ by the stash.
         ///
         /// Use this if there are additional funds in your stash account that you wish to bond.
         /// Unlike [`bond`](Self::bond) or [`unbond`](Self::unbond) this function does not impose
@@ -937,7 +937,7 @@ pub mod pallet {
         /// period ends. If this leaves an amount actively bonded less than
         /// T::StakeCurrency::minimum_balance(), then it is increased to the full amount.
         ///
-        /// The dispatch origin for this call must be _Signed_ by the controller, not the stash.
+        /// The dispatch origin for this call must be _Signed_ by the stash.
         ///
         /// Once the unlock period is done, you can call `withdraw_unbonded` to actually move
         /// the funds out of management ready for transfer.
@@ -1050,7 +1050,7 @@ pub mod pallet {
         /// This essentially frees up that balance to be used by the stash account to do
         /// whatever it wants.
         ///
-        /// The dispatch origin for this call must be _Signed_ by the controller.
+        /// The dispatch origin for this call must be _Signed_ by the stash.
         ///
         /// Emits `Withdrawn`.
         ///
@@ -1071,11 +1071,11 @@ pub mod pallet {
             Ok(Some(actual_weight).into())
         }
 
-        /// Declare the desire to validate for the origin controller.
+        /// Declare the desire to validate for the origin stash.
         ///
         /// Effects will be felt at the beginning of the next era.
         ///
-        /// The dispatch origin for this call must be _Signed_ by the controller, not the stash.
+        /// The dispatch origin for this call must be _Signed_ by the stash.
         #[pallet::call_index(4)]
         #[pallet::weight(T::ThisWeightInfo::validate())]
         pub fn validate(origin: OriginFor<T>, mut prefs: ValidatorPrefs) -> DispatchResult {
@@ -1126,11 +1126,11 @@ pub mod pallet {
             Ok(())
         }
 
-        /// Declare the desire to cooperate `targets` for the origin controller.
+        /// Declare the desire to cooperate `targets` for the origin stash.
         ///
         /// Effects will be felt at the beginning of the next era.
         ///
-        /// The dispatch origin for this call must be _Signed_ by the controller, not the stash.
+        /// The dispatch origin for this call must be _Signed_ by the stash.
         ///
         /// ## Complexity
         /// - The transaction's complexity is proportional to the size of `targets` (N)
@@ -1217,7 +1217,10 @@ pub mod pallet {
             Self::do_add_cooperator(stash, cooperations)?;
             T::OnVipMembershipHandler::update_active_stake(stash);
 
-            Self::deposit_event(Event::<T>::Cooperated { controller, targets: cooperator_targets });
+            Self::deposit_event(Event::<T>::Cooperated {
+                stash: stash.clone(),
+                targets: cooperator_targets,
+            });
 
             Ok(())
         }
@@ -1226,7 +1229,7 @@ pub mod pallet {
         ///
         /// Effects will be felt at the beginning of the next era.
         ///
-        /// The dispatch origin for this call must be _Signed_ by the controller, not the stash.
+        /// The dispatch origin for this call must be _Signed_ by the stash.
         ///
         /// ## Complexity
         /// - Independent of the arguments. Insignificant complexity.
@@ -1244,11 +1247,11 @@ pub mod pallet {
             Ok(())
         }
 
-        /// (Re-)set the payment target for a controller.
+        /// Set the payment target of the origin stash.
         ///
         /// Effects will be felt instantly (as soon as this function is completed successfully).
         ///
-        /// The dispatch origin for this call must be _Signed_ by the controller, not the stash.
+        /// The dispatch origin for this call must be _Signed_ by the stash.
         ///
         /// ## Complexity
         /// - O(1)
@@ -1266,38 +1269,6 @@ pub mod pallet {
             let ledger = Self::ledger(&controller).ok_or(Error::<T>::NotController)?;
             let stash = &ledger.stash;
             <Payee<T>>::insert(stash, payee);
-            Ok(())
-        }
-
-        /// (Re-)set the controller of a stash.
-        ///
-        /// Effects will be felt instantly (as soon as this function is completed successfully).
-        ///
-        /// The dispatch origin for this call must be _Signed_ by the stash, not the controller.
-        ///
-        /// ## Complexity
-        /// O(1)
-        /// - Independent of the arguments. Insignificant complexity.
-        /// - Contains a limited number of reads.
-        /// - Writes are limited to the `origin` account key.
-        #[pallet::call_index(8)]
-        #[pallet::weight(T::ThisWeightInfo::set_controller())]
-        pub fn set_controller(
-            origin: OriginFor<T>,
-            controller: AccountIdLookupOf<T>,
-        ) -> DispatchResult {
-            let stash = ensure_signed(origin)?;
-            let old_controller = Self::bonded(&stash).ok_or(Error::<T>::NotStash)?;
-            let controller = T::Lookup::lookup(controller)?;
-            if <Ledger<T>>::contains_key(&controller) {
-                return Err(Error::<T>::AlreadyPaired.into());
-            }
-            if controller != old_controller {
-                <Bonded<T>>::insert(&stash, &controller);
-                if let Some(l) = <Ledger<T>>::take(&old_controller) {
-                    <Ledger<T>>::insert(&controller, l);
-                }
-            }
             Ok(())
         }
 
@@ -1532,7 +1503,7 @@ pub mod pallet {
 
         /// Rebond a portion of the stash scheduled to be unlocked.
         ///
-        /// The dispatch origin must be signed by the controller.
+        /// The dispatch origin must be signed by the stash.
         ///
         /// ## Complexity
         /// - Time complexity: O(L), where L is unlocking chunks
@@ -1607,7 +1578,7 @@ pub mod pallet {
         ///
         /// Effects will be felt at the beginning of the next era.
         ///
-        /// The dispatch origin for this call must be _Signed_ by the controller, not the stash.
+        /// The dispatch origin for this call must be _Signed_ by the stash.
         ///
         /// - `who`: A list of cooperator stash accounts who are cooperating this validator which
         ///   should no longer be cooperating this validator.
@@ -1708,19 +1679,19 @@ pub mod pallet {
             config_op_exp!(MinCommission<T>, min_commission);
             Ok(())
         }
-        /// Declare a `controller` to stop participating as either a validator or cooperator.
+        /// Declare a `stash` to stop participating as either a validator or cooperator.
         ///
         /// Effects will be felt at the beginning of the next era.
         ///
         /// The dispatch origin for this call must be _Signed_, but can be called by anyone.
         ///
-        /// If the caller is the same as the controller being targeted, then no further checks are
+        /// If the caller is the same as the stash being targeted, then no further checks are
         /// enforced, and this function behaves just like `chill`.
         ///
-        /// If the caller is different than the controller being targeted, the following conditions
+        /// If the caller is different than the stash being targeted, the following conditions
         /// must be met:
         ///
-        /// * `controller` must belong to a cooperator who has become non-decodable,
+        /// * `stash` must be a cooperator who has become non-decodable,
         ///
         /// Or:
         ///
@@ -1736,15 +1707,14 @@ pub mod pallet {
         /// who do not satisfy these requirements.
         #[pallet::call_index(24)]
         #[pallet::weight(T::ThisWeightInfo::chill_other())]
-        pub fn chill_other(origin: OriginFor<T>, controller: T::AccountId) -> DispatchResult {
+        pub fn chill_other(origin: OriginFor<T>, stash: T::AccountId) -> DispatchResult {
             // Anyone can call this function.
             let caller = ensure_signed(origin)?;
-            let ledger = Self::ledger(&controller).ok_or(Error::<T>::NotController)?;
-            let stash = ledger.stash;
+            let ledger = Self::ledger(&stash).ok_or(Error::<T>::NotStash)?;
 
             // In order for one user to chill another user, the following conditions must be met:
             //
-            // * `controller` belongs to a cooperator who has become non-decodable,
+            // * `stash` is a cooperator who has become non-decodable,
             //
             // Or
             //
@@ -1756,7 +1726,7 @@ pub mod pallet {
             //   determine this is a person that should be chilled because they have not met the
             //   threshold bond required.
             //
-            // Otherwise, if caller is the same as the controller, this is just like `chill`.
+            // Otherwise, if caller is the same as the stash, this is just like `chill`.
 
             if Cooperators::<T>::contains_key(&stash) && Cooperators::<T>::get(&stash).is_none() {
                 Self::do_remove_validator_from_cooperators_target(&stash);
@@ -1764,7 +1734,7 @@ pub mod pallet {
                 return Ok(());
             }
 
-            if caller != controller {
+            if caller != stash {
                 let threshold = ChillThreshold::<T>::get().ok_or(Error::<T>::CannotChillOther)?;
                 let min_active_bond = if Cooperators::<T>::contains_key(&stash) {
                     let max_cooperator_count =
@@ -1870,17 +1840,16 @@ pub mod pallet {
             Ok(())
         }
 
-        /// Declare a `controller` to stop participating as either a validator or cooperator.
+        /// Declare a `stash` to stop participating as either a validator or cooperator.
         ///
         /// The dispatch origin must be Root.
         #[pallet::call_index(30)]
         #[pallet::weight(T::ThisWeightInfo::force_chill())]
-        pub fn force_chill(origin: OriginFor<T>, controller: T::AccountId) -> DispatchResult {
+        pub fn force_chill(origin: OriginFor<T>, stash: T::AccountId) -> DispatchResult {
             ensure_root(origin)?;
 
-            let ledger = Self::ledger(&controller).ok_or(Error::<T>::NotController)?;
+            ensure!(<Ledger<T>>::contains_key(&stash), Error::<T>::NotStash);
 
-            let stash = ledger.stash;
             Self::do_remove_validator_from_cooperators_target(&stash);
             Self::chill_stash(&stash);
             Ok(())

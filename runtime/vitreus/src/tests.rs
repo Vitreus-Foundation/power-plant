@@ -1500,10 +1500,6 @@ mod offences {
         AccountId::from([validator; 20])
     }
 
-    fn controller(validator: u8) -> AccountId {
-        AccountId::from([validator + 100; 20])
-    }
-
     fn session_keys(validator: u8) -> opaque::SessionKeys {
         let seed = format!("//{validator}");
         let sr25519_key = sr25519::Pair::from_string(&seed, None).unwrap().public();
@@ -1547,13 +1543,13 @@ mod offences {
                 session: SessionConfig {
                     keys: validators
                         .clone()
-                        .map(|v| (controller(v), stash(v), session_keys(v)))
+                        .map(|v| (stash(v), stash(v), session_keys(v)))
                         .collect(),
                     ..Default::default()
                 },
                 energy_generation: EnergyGenerationConfig {
                     stakers: validators
-                        .map(|v| (stash(v), controller(v), STAKE, StakerStatus::Validator))
+                        .map(|v| (stash(v), STAKE, StakerStatus::Validator))
                         .collect(),
                     ..Default::default()
                 },

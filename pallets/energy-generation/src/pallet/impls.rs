@@ -389,12 +389,8 @@ impl<T: Config> Pallet<T> {
         let dest = Self::payee(stash);
 
         let dest_account = match dest {
-            // TODO: A reward claimed after `kill_stash` has removed the stash is lost here without
-            // an event. Its `Payee` then reads the default `Controller`, and `Bonded` no longer has
-            // the stash. Paying such rewards to the stash, for example with `Stash` as the default
-            // payee, is left for the removal of controllers.
-            RewardDestination::Controller => Self::bonded(stash)?,
-            RewardDestination::Stash => stash.clone(),
+            // Every stash is its own controller.
+            RewardDestination::Stash | RewardDestination::Controller => stash.clone(),
             RewardDestination::Account(ref account) => account.clone(),
             RewardDestination::None => return None,
         };
@@ -1282,7 +1278,14 @@ impl<T: Config> Pallet<T> {
     }
 
     fn check_ledgers() -> Result<(), &'static str> {
-        Bonded::<T>::iter().try_for_each(|(_, ctrl)| Self::ensure_ledger_consistent(ctrl))
+        Bonded::<T>::iter().try_for_each(|(stash, ctrl)| {
+            ensure!(ctrl == stash, "Bonded maps a stash to another account.");
+            Self::ensure_ledger_consistent(ctrl)
+        })?;
+        Ledger::<T>::iter_keys().try_for_each(|key| {
+            ensure!(Self::bonded(&key).is_some(), "Ledger under an account missing from Bonded.");
+            Ok(())
+        })
     }
 
     fn check_exposures() -> Result<(), &'static str> {
@@ -1340,8 +1343,9 @@ impl<T: Config> Pallet<T> {
     }
 
     fn ensure_ledger_consistent(ctrl: T::AccountId) -> Result<(), &'static str> {
-        // ensures ledger.total == ledger.active + sum(ledger.unlocking).
         let ledger = Self::ledger(ctrl.clone()).ok_or("Not a controller.")?;
+        ensure!(ledger.stash == ctrl, "Ledger is not under its stash.");
+        // ensures ledger.total == ledger.active + sum(ledger.unlocking).
         let real_total: StakeOf<T> =
             ledger.unlocking.iter().fold(ledger.active, |a, c| a + c.value);
         ensure!(real_total == ledger.total, "ledger.total corrupt");
