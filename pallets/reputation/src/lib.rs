@@ -71,21 +71,21 @@ pub mod pallet {
     #[pallet::event]
     #[pallet::generate_deposit(pub fn deposit_event)]
     pub enum Event<T: Config> {
-        /// Reputation of an account is forcibly updated with the new value. [account, points]
+        /// Reputation of an account is forcibly updated with the new value.
         ReputationSetForcibly { account: T::AccountId, points: ReputationPoint },
-        /// Reputation of an account is increased for the number of points. [account, points]
+        /// Reputation of an account is increased by the number of points.
         ReputationIncreased { account: T::AccountId, points: ReputationPoint },
-        /// Reputation of an account is slashed for the number of points. [account, points]
+        /// Reputation of an account is slashed by the number of points.
         ReputationSlashed { account: T::AccountId, points: ReputationPoint },
-        /// Reputation of an account is updated. [account, points]
+        /// Reputation of an account is updated.
         ReputationUpdated { account: T::AccountId, points: ReputationPoint },
-        /// Failed increase reputation of an account. [account, error, points]
+        /// Failed to increase the reputation of an account.
         ReputationIncreaseFailed {
             account: T::AccountId,
             error: DispatchError,
             points: ReputationPoint,
         },
-        /// Reputation of all account is forcibly reset to the new value. [points]
+        /// Reputation of all accounts is forcibly reset to the new value.
         ReputationResetForcibly { points: ReputationPoint },
     }
 
@@ -93,7 +93,7 @@ pub mod pallet {
     #[pallet::error]
     #[derive(PartialEq, Clone)]
     pub enum Error<T> {
-        /// Account not found
+        /// The account has no reputation record.
         AccountNotFound,
     }
 
@@ -209,11 +209,6 @@ pub mod pallet {
     }
 }
 
-/// Notice that this pallet implements the `OnNewAccount` and `OnKilledAccount` traits from
-/// `frame_support`. If you want any account to have associated reputation with it, you need to
-/// specify `frame_system::Config` to use this pallet on `OnNewAccount`.
-///
-/// `OnKilledAccount` is used to remove orfan data from the store.
 impl<T: Config> Pallet<T> {
     /// Updates the points for the time since the last time the account was updated.
     ///

@@ -26,17 +26,18 @@ pub const REPUTATION_POINTS_PER_MONTH: ReputationPoint =
 pub const REPUTATION_POINTS_PER_YEAR: ReputationPoint =
     ReputationPoint(REPUTATION_POINTS_PER_MONTH.0 * 12);
 
-/// `c` in reputation ranking formula.
+/// The exponent of the curve in [`ReputationPoint::from_rank`].
 pub const CURVATURE: f64 = 1.6;
 
-/// `N` in block authoring rewards formula.
+/// The number of years of points for time that [`ULTRAMODERN_3_POINTS`] equals.
 pub const NORMAL: f64 = 2.0;
 
-/// We use U3 in formula.
+/// The points of Ultramodern 3, the rank that the curve in [`ReputationPoint::from_rank`] is scaled
+/// to.
 pub const ULTRAMODERN_3_POINTS: ReputationPoint =
     ReputationPoint((REPUTATION_POINTS_PER_YEAR.0 as f64 * NORMAL) as u64);
 
-/// Total ranks per U3.
+/// The overall rank of Ultramodern 3.
 pub const RANKS_PER_U3: u8 = 9;
 
 /// The number of ranks per tier.
@@ -172,7 +173,7 @@ impl From<u64> for Reputation {
     }
 }
 
-/// The reputation score levels (as per the research).
+/// The reputation level of an account.
 ///
 /// Each variant holds the account's rank relative to the tier. Vanguard and Trailblazer have
 /// [`RANKS_PER_TIER`] ranks each, and Ultramodern has all the ranks above them. The zero rank
@@ -332,6 +333,8 @@ impl ReputationPoint {
     }
 
     /// Init reputation points from rank.
+    ///
+    /// The points are `ULTRAMODERN_3_POINTS * (rank / RANKS_PER_U3) ^ CURVATURE`.
     pub fn from_rank(rank: u8) -> Self {
         ReputationPoint(
             (ULTRAMODERN_3_POINTS.0 as f64
