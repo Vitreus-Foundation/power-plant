@@ -6,8 +6,8 @@ use std::collections::BTreeMap;
 use frame_support::{
     derive_impl, ord_parameter_types, parameter_types,
     traits::{
-        AsEnsureOriginWithArg, ConstU32, ConstU64, EitherOfDiverse, FindAuthor, Hooks,
-        OnUnbalanced, OneSessionHandler, WithdrawReasons,
+        fungible::ItemOf, AsEnsureOriginWithArg, ConstU32, ConstU64, EitherOfDiverse, FindAuthor,
+        Hooks, OnUnbalanced, OneSessionHandler, WithdrawReasons,
     },
     weights::constants::RocksDbWeight,
 };
@@ -372,7 +372,7 @@ parameter_types! {
 impl pallet_energy_generation::Config for Test {
     type StakeCurrency = Balances;
     type StakeBalance = <Self as pallet_balances::Config>::Balance;
-    type EnergyAssetId = VNRG;
+    type EnergyAsset = ItemOf<Assets, VNRG, AccountId>;
     type UnixTime = Timestamp;
     type MaxCooperations = MaxCooperations;
     type HistoryDepth = HistoryDepth;

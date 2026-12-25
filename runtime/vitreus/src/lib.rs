@@ -797,7 +797,7 @@ impl pallet_energy_generation::Config for Runtime {
     type BondingDuration = BondingDuration;
     type CollaborativeValidatorReputationTier = CollaborativeValidatorReputationTier;
     type ValidatorReputationTier = ValidatorReputationTier;
-    type EnergyAssetId = LNRG;
+    type EnergyAsset = LiquidEnergyAsset;
     type EraEnergyRateCalculator = DynamicEnergy;
     type HistoryDepth = HistoryDepth;
     type MaxCooperations = MaxCooperations;

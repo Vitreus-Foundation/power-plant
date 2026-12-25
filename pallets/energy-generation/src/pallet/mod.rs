@@ -87,12 +87,7 @@ pub mod pallet {
     }
 
     #[pallet::config]
-    pub trait Config:
-        frame_system::Config
-        + pallet_assets::Config
-        + pallet_balances::Config
-        + pallet_reputation::Config
-    {
+    pub trait Config: frame_system::Config + pallet_reputation::Config {
         /// The staking currency.
         type StakeCurrency: fungible::Inspect<Self::AccountId, Balance = Self::StakeBalance>
             + fungible::Mutate<Self::AccountId>
@@ -106,13 +101,12 @@ pub mod pallet {
             + MaybeSerializeDeserialize
             + sp_std::fmt::Debug
             + From<u64>
-            + From<<Self as pallet_balances::Config>::Balance>
-            + Into<<Self as pallet_assets::Config>::Balance>
+            + Into<EnergyOf<Self>>
             + StorageEssentials
             + frame_support::traits::tokens::Balance;
 
-        /// Energy asset ID.
-        type EnergyAssetId: Get<Self::AssetId>;
+        /// The energy asset that staking rewards are paid in.
+        type EnergyAsset: fungible::Balanced<Self::AccountId>;
 
         /// Time used for computing era duration.
         ///

@@ -143,7 +143,7 @@ mod pallet;
 
 use frame_support::{
     defensive,
-    traits::{fungible, tokens::fungibles::Debt, Defensive, DefensiveSaturating, Get},
+    traits::{fungible, Defensive, DefensiveSaturating, Get},
     BoundedVec, CloneNoBound, EqNoBound, PartialEqNoBound, RuntimeDebugNoBound,
 };
 use pallet_reputation::Reputation;
@@ -182,14 +182,16 @@ macro_rules! log {
 pub type StakeOf<T> = <T as Config>::StakeBalance;
 
 /// The energy type of this pallet.
-pub type EnergyOf<T> = <T as pallet_assets::Config>::Balance;
+pub type EnergyOf<T> = <<T as Config>::EnergyAsset as fungible::Inspect<
+    <T as frame_system::Config>::AccountId,
+>>::Balance;
 
 /// Negative imbalance of stake.
 pub type StakeNegativeImbalanceOf<T> =
     fungible::Credit<<T as frame_system::Config>::AccountId, <T as Config>::StakeCurrency>;
 /// The energy `Debt`.
 pub type EnergyDebtOf<T> =
-    Debt<<T as frame_system::Config>::AccountId, pallet_assets::pallet::Pallet<T>>;
+    fungible::Debt<<T as frame_system::Config>::AccountId, <T as Config>::EnergyAsset>;
 
 type AccountIdLookupOf<T> = <<T as frame_system::Config>::Lookup as StaticLookup>::Source;
 

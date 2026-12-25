@@ -6,8 +6,8 @@ use frame_support::{
     assert_ok, derive_impl, ord_parameter_types, parameter_types,
     storage::types::ValueQuery,
     traits::{
-        AsEnsureOriginWithArg, ConstU32, ConstU64, Currency, EitherOfDiverse, FindAuthor, Get,
-        Hooks, Imbalance, OnUnbalanced, OneSessionHandler,
+        fungible::ItemOf, AsEnsureOriginWithArg, ConstU32, ConstU64, Currency, EitherOfDiverse,
+        FindAuthor, Get, Hooks, Imbalance, OnUnbalanced, OneSessionHandler,
     },
     weights::constants::RocksDbWeight,
     Twox64Concat,
@@ -321,7 +321,7 @@ impl pallet_energy_generation::Config for Test {
     type BenchmarkingConfig = TestBenchmarkingConfig;
     type BondingDuration = BondingDuration;
     type CollaborativeValidatorReputationTier = CollaborativeValidatorReputationTier;
-    type EnergyAssetId = VNRG;
+    type EnergyAsset = ItemOf<Assets, VNRG, AccountId>;
     type EraEnergyRateCalculator = MockEraEnergyRateCalculator;
     type HistoryDepth = HistoryDepth;
     type MaxCooperations = MaxCooperations;
