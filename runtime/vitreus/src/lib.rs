@@ -775,7 +775,7 @@ impl Convert<&ReputationTier, FixedU64> for ReputationExposureMultiplier {
 
 impl ExposureMultiplier<AccountId> for ReputationExposureMultiplier {
     fn bonus_part(account_id: &AccountId) -> FixedU64 {
-        <Reputation as ReputationInterface<AccountId>>::reputation(account_id)
+        Reputation::reputation(account_id)
             .tier()
             .map(|tier| Self::convert(&tier))
             .unwrap_or_default()

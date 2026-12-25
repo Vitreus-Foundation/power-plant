@@ -63,7 +63,6 @@ pub mod pallet {
 
     /// Reputation per account storage.
     #[pallet::storage]
-    #[pallet::getter(fn reputation)]
     pub type AccountReputation<T: Config> =
         StorageMap<_, Twox64Concat, T::AccountId, ReputationRecord>;
 
