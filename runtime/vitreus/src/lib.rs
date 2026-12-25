@@ -105,7 +105,9 @@ use pallet_energy_fee::{CallFee, CustomFee};
 use pallet_grandpa::{
     fg_primitives, AuthorityId as GrandpaId, AuthorityList as GrandpaAuthorityList,
 };
-use pallet_reputation::{ReputationTier, RANKS_PER_TIER, REPUTATION_POINTS_PER_DAY};
+use pallet_reputation::{
+    ReputationInterface, ReputationTier, RANKS_PER_TIER, REPUTATION_POINTS_PER_DAY,
+};
 use pallet_transaction_payment::{FeeDetails, InclusionFee};
 // Frontier
 use fp_account::EthereumSignature;
@@ -773,8 +775,8 @@ impl Convert<&ReputationTier, FixedU64> for ReputationExposureMultiplier {
 
 impl ExposureMultiplier<AccountId> for ReputationExposureMultiplier {
     fn bonus_part(account_id: &AccountId) -> FixedU64 {
-        Reputation::reputation(account_id)
-            .and_then(|record| record.reputation.tier())
+        <Reputation as ReputationInterface<AccountId>>::reputation(account_id)
+            .tier()
             .map(|tier| Self::convert(&tier))
             .unwrap_or_default()
     }
