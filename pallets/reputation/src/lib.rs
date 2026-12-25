@@ -99,9 +99,9 @@ pub mod pallet {
 
     #[pallet::call]
     impl<T: Config> Pallet<T> {
-        /// Force set reputation points for an account. Should be called by root.
+        /// Force set reputation points for an account.
         ///
-        /// The associated account will be inserted in the store if it's not there.
+        /// The dispatch origin must be Root. The account's record is created if it has none.
         #[pallet::call_index(0)]
         #[pallet::weight(T::WeightInfo::force_set_points())]
         pub fn force_set_points(
@@ -122,9 +122,10 @@ pub mod pallet {
             Ok(())
         }
 
-        /// Increase the points for an account by the given amount. Should be called by root.
+        /// Increase the points for an account by the given amount.
         ///
-        /// The account should be in the store, otherwise this will return an error.
+        /// The dispatch origin must be Root. Fails with `AccountNotFound` if the account has no
+        /// reputation record.
         #[pallet::call_index(1)]
         #[pallet::weight(T::WeightInfo::increase_points())]
         pub fn increase_points(
@@ -137,9 +138,10 @@ pub mod pallet {
             Ok(())
         }
 
-        /// Slash the points of an account by the given amount. Should be called by root.
+        /// Slash the points of an account by the given amount.
         ///
-        /// The account should be in the store, otherwise this will return an error.
+        /// The dispatch origin must be Root. Fails with `AccountNotFound` if the account has no
+        /// reputation record.
         #[pallet::call_index(2)]
         #[pallet::weight(T::WeightInfo::slash())]
         pub fn slash(
@@ -173,7 +175,9 @@ pub mod pallet {
             Ok(())
         }
 
-        /// Force reset reputation points for all account. Should be called by root.
+        /// Force reset reputation points for all accounts.
+        ///
+        /// The dispatch origin must be Root. Every record gets the points of Vanguard 1.
         #[pallet::call_index(4)]
         #[pallet::weight(T::WeightInfo::force_reset_points())]
         pub fn force_reset_points(origin: OriginFor<T>) -> DispatchResult {
