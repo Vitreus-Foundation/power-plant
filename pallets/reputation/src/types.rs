@@ -19,26 +19,26 @@ pub const REPUTATION_POINTS_PER_DAY: ReputationPoint =
     ReputationPoint(REPUTATION_POINTS_PER_BLOCK.0 * 10 * 60 * 24);
 
 /// The number of reputation points per 30 days.
-pub const REPUTATION_POINTS_PER_MONTH: ReputationPoint =
+const REPUTATION_POINTS_PER_MONTH: ReputationPoint =
     ReputationPoint(REPUTATION_POINTS_PER_DAY.0 * 30);
 
 /// The number of reputation points per 12 months.
-pub const REPUTATION_POINTS_PER_YEAR: ReputationPoint =
+const REPUTATION_POINTS_PER_YEAR: ReputationPoint =
     ReputationPoint(REPUTATION_POINTS_PER_MONTH.0 * 12);
 
 /// The exponent of the curve in [`ReputationPoint::from_rank`].
-pub const CURVATURE: f64 = 1.6;
+const CURVATURE: f64 = 1.6;
 
 /// The number of years of points for time that [`ULTRAMODERN_3_POINTS`] equals.
-pub const NORMAL: f64 = 2.0;
+const NORMAL: f64 = 2.0;
 
 /// The points of Ultramodern 3, the rank that the curve in [`ReputationPoint::from_rank`] is scaled
 /// to.
-pub const ULTRAMODERN_3_POINTS: ReputationPoint =
+const ULTRAMODERN_3_POINTS: ReputationPoint =
     ReputationPoint((REPUTATION_POINTS_PER_YEAR.0 as f64 * NORMAL) as u64);
 
 /// The overall rank of Ultramodern 3.
-pub const RANKS_PER_U3: u8 = 9;
+const RANKS_PER_U3: u8 = 9;
 
 /// The number of ranks per tier.
 pub const RANKS_PER_TIER: u8 = 3;
@@ -84,7 +84,7 @@ impl ReputationRecord {
     }
 
     /// Calculate reputation points for the range between `start` and `end` blocks.
-    pub fn calculate(start: u64, end: u64) -> u64 {
+    fn calculate(start: u64, end: u64) -> u64 {
         if end <= start {
             return 0;
         }
@@ -182,8 +182,8 @@ impl From<u64> for Reputation {
 ///
 /// Each variant holds the account's rank relative to the tier. Vanguard and Trailblazer have
 /// [`RANKS_PER_TIER`] ranks each, and Ultramodern has all the ranks above them. The zero rank
-/// means that the points fell below the tier's first rank, but
-/// [`ReputationTier::with_rank_relative_to`] keeps the account in the tier until they fall further.
+/// means that the points fell below the tier's first rank, but [`Reputation::update`] keeps the
+/// account in the tier until they fall further.
 #[derive(
     Clone,
     Copy,
@@ -213,7 +213,7 @@ impl ReputationTier {
     /// Init tier from rank.
     ///
     /// If the rank is 0, returns `None`.
-    pub fn try_from_rank(rank: u8) -> Option<Self> {
+    fn try_from_rank(rank: u8) -> Option<Self> {
         if rank == 0 {
             return None;
         }
@@ -234,7 +234,7 @@ impl ReputationTier {
     }
 
     /// Get the rank relative to the tier (i.e. Vanguard, Trailblazer or Ultramodern)
-    pub fn relative_rank(&self) -> u8 {
+    fn relative_rank(&self) -> u8 {
         match self {
             Self::Vanguard(rank) => *rank,
             Self::Trailblazer(rank) => *rank,
@@ -243,7 +243,7 @@ impl ReputationTier {
     }
 
     /// Vanguard - 0, Trailblazer - 1, Ultramodern - 2
-    pub fn tier_index(&self) -> u8 {
+    fn tier_index(&self) -> u8 {
         match self {
             Self::Vanguard(_) => 0,
             Self::Trailblazer(_) => 1,
@@ -254,7 +254,7 @@ impl ReputationTier {
     /// Init tier with rank relative to the given tier.
     ///
     /// If tier felt lower than **Vanguard 1**, it'll return `None`.
-    pub fn with_rank_relative_to(
+    fn with_rank_relative_to(
         relative_to: &Option<Self>,
         new_points: ReputationPoint,
     ) -> Option<Self> {
@@ -299,7 +299,7 @@ impl ReputationTier {
     }
 
     /// The same tier with zero rank.
-    pub fn with_zero_rank(&self) -> Self {
+    fn with_zero_rank(&self) -> Self {
         match self {
             Self::Vanguard(_) => Self::Vanguard(0),
             Self::Trailblazer(_) => Self::Trailblazer(0),
