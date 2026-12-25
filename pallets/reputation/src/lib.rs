@@ -36,14 +36,14 @@
 #![warn(clippy::all)]
 #![warn(missing_docs)]
 
-use core::ops::{Add, Deref, DerefMut};
-
-use libm::{ceil, pow};
-use parity_scale_codec::{Decode, DecodeWithMemTracking, Encode, MaxEncodedLen};
-use scale_info::TypeInfo;
-use sp_runtime::traits::{SaturatedConversion, Zero};
+use frame_support::{
+    pallet_prelude::DispatchResult,
+    traits::{OnKilledAccount, OnNewAccount},
+};
+use sp_runtime::SaturatedConversion;
 
 pub use pallet::*;
+pub use types::*;
 
 #[cfg(test)]
 mod mock;
@@ -53,396 +53,248 @@ mod tests;
 
 #[cfg(feature = "runtime-benchmarks")]
 mod benchmarking;
-pub mod pallet;
+mod types;
 pub mod weights;
 
-/// The number of reputation points per block is the basic amount of reputation, which is used to
-/// calculate everything else.
-pub const REPUTATION_POINTS_PER_BLOCK: ReputationPoint = ReputationPoint(24);
-
-/// The number of reputation points per 24 hours.
-///
-/// Given that a slot duration is 6000 ms per block (for BABE), we have 60_000 / 6000 blocks per
-/// minute, so:
-///
-/// REPUTATION_POINTS_PER_BLOCK * 10 blocks/minute * 60 minutes * 24 hours
-pub const REPUTATION_POINTS_PER_DAY: ReputationPoint =
-    ReputationPoint(REPUTATION_POINTS_PER_BLOCK.0 * 10 * 60 * 24);
-
-/// The number of reputation points per 30 days.
-pub const REPUTATION_POINTS_PER_MONTH: ReputationPoint =
-    ReputationPoint(REPUTATION_POINTS_PER_DAY.0 * 30);
-
-/// The number of reputation points per 12 months.
-pub const REPUTATION_POINTS_PER_YEAR: ReputationPoint =
-    ReputationPoint(REPUTATION_POINTS_PER_MONTH.0 * 12);
-
-/// `c` in reputation ranking formula.
-pub const CURVATURE: f64 = 1.6;
-
-/// `N` in block authoring rewards formula.
-pub const NORMAL: f64 = 2.0;
-
-/// We use U3 in formula.
-pub const ULTRAMODERN_3_POINTS: ReputationPoint =
-    ReputationPoint((REPUTATION_POINTS_PER_YEAR.0 as f64 * NORMAL) as u64);
-
-/// Total ranks per U3.
-pub const RANKS_PER_U3: u8 = 9;
-
-/// The number of ranks per tier.
-pub const RANKS_PER_TIER: u8 = 3;
-
-/// The reputation type has the amount of reputation (called `points`) and when it was updated.
-#[derive(
-    Clone,
-    Encode,
-    Decode,
-    serde::Deserialize,
-    serde::Serialize,
-    PartialEq,
-    Eq,
-    MaxEncodedLen,
-    TypeInfo,
-)]
-#[cfg_attr(test, derive(Debug))]
-#[scale_info(skip_type_params(T))]
-// we use `T: Config`, instead of `T: UniqueSaturatedInfo`, because `UniqueSaturationInto` would
-// require `Config` anyway.
-pub struct ReputationRecord {
-    /// The amount of reputation.
-    pub reputation: Reputation,
-    /// When the reputation was updated.
-    pub updated: u64,
-}
-
-impl ReputationRecord {
-    /// Create a new reputation with the given block number.
-    pub fn with_blocknumber(updated: u64) -> Self {
-        Self { reputation: Default::default(), updated }
-    }
-
-    /// Create a new reputation with the current block number.
-    ///
-    /// Shouldn't be called outside of externalities context.
-    pub fn with_now<T: pallet::Config>() -> Self {
-        Self::with_blocknumber(frame_system::Pallet::<T>::block_number().saturated_into())
-    }
-
-    /// Update the reputation points for the range between `Self::updated` and `block_number`.
-    pub fn update_with_block_number(&mut self, block_number: u64) {
-        let reward = Self::calculate(self.updated, block_number);
-        self.reputation.increase(reward.into());
-        self.updated = block_number;
-    }
-
-    /// Calculate reputation points for the range between `start` and `end` blocks.
-    pub fn calculate(start: u64, end: u64) -> u64 {
-        if end <= start {
-            return 0;
-        }
-
-        let difference = end - start;
-        crate::REPUTATION_POINTS_PER_BLOCK.saturating_mul(difference.saturated_into())
-    }
-}
-
-impl From<ReputationPoint> for ReputationRecord {
-    fn from(points: ReputationPoint) -> Self {
-        Self { reputation: points.into(), updated: 0 }
-    }
-}
-
+// because substrate's macros won't allow us to add docs in some places
 #[allow(missing_docs)]
-#[derive(
-    Clone,
-    Debug,
-    Decode,
-    DecodeWithMemTracking,
-    Default,
-    Encode,
-    Eq,
-    MaxEncodedLen,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    TypeInfo,
-    serde::Deserialize,
-    serde::Serialize,
-)]
-pub struct Reputation {
-    /// The reputation tier.
-    tier: Option<ReputationTier>,
-    /// The amount of reputation points.
-    points: ReputationPoint,
-}
+#[frame_support::pallet]
+pub mod pallet {
+    use crate::{weights::WeightInfo, ReputationPoint, ReputationRecord, ReputationTier};
+    use frame_support::pallet_prelude::*;
+    use frame_system::pallet_prelude::*;
+    use sp_runtime::SaturatedConversion;
+    use sp_std::vec::Vec;
 
-impl Reputation {
-    /// Increase reputation by the given amount of points.
-    pub fn increase(&mut self, points: ReputationPoint) {
-        let new_points = self.points.saturating_add(*points).into();
-        self.update(new_points);
+    #[pallet::pallet]
+    pub struct Pallet<T>(_);
+
+    /// Configure the pallet by specifying the parameters and types on which it depends.
+    #[pallet::config]
+    pub trait Config: frame_system::Config {
+        /// Type representing the weight of this pallet
+        type WeightInfo: WeightInfo;
     }
 
-    /// Decrease reputation by the given amount of points.
-    pub fn decrease(&mut self, points: ReputationPoint) {
-        let new_points = self.points.saturating_sub(*points).into();
-        self.update(new_points);
+    /// Reputation per account storage.
+    #[pallet::storage]
+    #[pallet::getter(fn reputation)]
+    pub type AccountReputation<T: Config> =
+        StorageMap<_, Twox64Concat, T::AccountId, ReputationRecord>;
+
+    /// Pallet event type.
+    #[pallet::event]
+    #[pallet::generate_deposit(pub fn deposit_event)]
+    pub enum Event<T: Config> {
+        /// Reputation of an account is forcibly updated with the new value. [account, points]
+        ReputationSetForcibly { account: T::AccountId, points: ReputationPoint },
+        /// Reputation of an account is increased for the number of points. [account, points]
+        ReputationIncreased { account: T::AccountId, points: ReputationPoint },
+        /// Reputation of an account is slashed for the number of points. [account, points]
+        ReputationSlashed { account: T::AccountId, points: ReputationPoint },
+        /// Reputation of an account is updated. [account, points]
+        ReputationUpdated { account: T::AccountId, points: ReputationPoint },
+        /// Failed increase reputation of an account. [account, error, points]
+        ReputationIncreaseFailed {
+            account: T::AccountId,
+            error: DispatchError,
+            points: ReputationPoint,
+        },
+        /// Reputation of all account is forcibly reset to the new value. [points]
+        ReputationResetForcibly { points: ReputationPoint },
     }
 
-    /// Update reputation with given points.
-    pub fn update(&mut self, new_points: ReputationPoint) {
-        self.tier = ReputationTier::with_rank_relative_to(&self.tier, new_points);
-        self.points = new_points;
+    /// Pallet error type.
+    #[pallet::error]
+    #[derive(PartialEq, Clone)]
+    pub enum Error<T> {
+        /// Account not found
+        AccountNotFound,
     }
 
-    /// Get the `ReputationTier`.
-    pub fn tier(&self) -> Option<ReputationTier> {
-        self.tier
-    }
+    #[pallet::call]
+    impl<T: Config> Pallet<T> {
+        /// Force set reputation points for an account. Should be called by root.
+        ///
+        /// The associated account will be inserted in the store if it's not there.
+        #[pallet::call_index(0)]
+        #[pallet::weight(T::WeightInfo::force_set_points())]
+        pub fn force_set_points(
+            origin: OriginFor<T>,
+            account: T::AccountId,
+            points: ReputationPoint,
+        ) -> DispatchResult {
+            ensure_root(origin)?;
+            let updated = <frame_system::Pallet<T>>::block_number().saturated_into();
 
-    /// Get the reputation points.
-    pub fn points(&self) -> ReputationPoint {
-        self.points
-    }
-}
+            <AccountReputation<T>>::insert(
+                &account,
+                ReputationRecord { reputation: points.into(), updated },
+            );
 
-impl From<ReputationTier> for Reputation {
-    fn from(tier: ReputationTier) -> Self {
-        Self { tier: Some(tier), points: ReputationPoint::from_rank(tier.rank()) }
-    }
-}
+            Self::deposit_event(Event::ReputationSetForcibly { account, points });
 
-impl From<ReputationPoint> for Reputation {
-    fn from(points: ReputationPoint) -> Self {
-        Self { tier: ReputationTier::try_from_rank(points.rank()), points }
-    }
-}
-
-impl From<u64> for Reputation {
-    fn from(points: u64) -> Self {
-        let points = ReputationPoint(points);
-        Self { tier: ReputationTier::try_from_rank(points.rank()), points }
-    }
-}
-
-/// The reputation score levels (as per the research).
-#[allow(missing_docs)]
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Decode,
-    DecodeWithMemTracking,
-    Encode,
-    Eq,
-    MaxEncodedLen,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    TypeInfo,
-    serde::Deserialize,
-    serde::Serialize,
-)]
-pub enum ReputationTier {
-    Vanguard(u8),
-    Trailblazer(u8),
-    Ultramodern(u8),
-}
-
-impl ReputationTier {
-    /// Init tier from rank.
-    ///
-    /// If the rank is 0, returns `None`.
-    pub fn try_from_rank(rank: u8) -> Option<Self> {
-        if rank == 0 {
-            return None;
+            Ok(())
         }
 
-        Some(match rank {
-            r if r <= RANKS_PER_TIER => Self::Vanguard(rank),
-            r if r > RANKS_PER_TIER && r <= RANKS_PER_TIER * 2 => {
-                Self::Trailblazer(rank - RANKS_PER_TIER)
-            },
-            _ => Self::Ultramodern(rank - RANKS_PER_TIER * 2),
-        })
-    }
+        /// Increase the points for an account by the given amount. Should be called by root.
+        ///
+        /// The account should be in the store, otherwise this will return an error.
+        #[pallet::call_index(1)]
+        #[pallet::weight(T::WeightInfo::increase_points())]
+        pub fn increase_points(
+            origin: OriginFor<T>,
+            account: T::AccountId,
+            points: ReputationPoint,
+        ) -> DispatchResult {
+            ensure_root(origin)?;
+            Self::do_increase_points(&account, points)?;
+            Ok(())
+        }
 
-    /// Get the rank.
-    pub fn rank(&self) -> u8 {
-        let offset = self.tier_index().saturating_mul(RANKS_PER_TIER);
-        self.relative_rank().saturating_add(offset)
-    }
+        /// Slash the points of an account by the given amount. Should be called by root.
+        ///
+        /// The account should be in the store, otherwise this will return an error.
+        #[pallet::call_index(2)]
+        #[pallet::weight(T::WeightInfo::slash())]
+        pub fn slash(
+            origin: OriginFor<T>,
+            account: T::AccountId,
+            points: ReputationPoint,
+        ) -> DispatchResult {
+            ensure_root(origin)?;
+            Self::do_slash(&account, points)?;
+            Ok(())
+        }
 
-    /// Get the rank relative to the tier (i.e. Vanguard, Trailblazer or Ultramodern)
-    pub fn relative_rank(&self) -> u8 {
-        match self {
-            Self::Vanguard(rank) => *rank,
-            Self::Trailblazer(rank) => *rank,
-            Self::Ultramodern(rank) => *rank,
+        /// Update points for a single account with reputation points for time being in the network.
+        /// Can be called by any signed origin.
+        ///
+        /// If an account is not exists, it will be created with 0 points.
+        #[pallet::call_index(3)]
+        #[pallet::weight(T::WeightInfo::update_points())]
+        pub fn update_points(origin: OriginFor<T>, account: T::AccountId) -> DispatchResult {
+            let _ = ensure_signed(origin)?;
+            let now = <frame_system::Pallet<T>>::block_number().saturated_into();
+            let mut record = <AccountReputation<T>>::get(&account)
+                .unwrap_or_else(|| ReputationRecord::with_blocknumber(now));
+            record.update_with_block_number(now);
+            let points = record.reputation.points;
+
+            <AccountReputation<T>>::insert(&account, record);
+
+            Self::deposit_event(Event::ReputationUpdated { account, points });
+
+            Ok(())
+        }
+
+        /// Force reset reputation points for all account. Should be called by root.
+        #[pallet::call_index(4)]
+        #[pallet::weight(T::WeightInfo::force_reset_points())]
+        pub fn force_reset_points(origin: OriginFor<T>) -> DispatchResult {
+            ensure_root(origin)?;
+            let updated = <frame_system::Pallet<T>>::block_number().saturated_into();
+
+            let points = ReputationPoint::from(ReputationTier::Vanguard(1));
+
+            <AccountReputation<T>>::translate_values::<ReputationRecord, _>(|_| {
+                Some(ReputationRecord { reputation: points.into(), updated })
+            });
+
+            Self::deposit_event(Event::ReputationResetForcibly { points });
+
+            Ok(())
         }
     }
 
-    /// Vanguard - 0, Trailblazer - 1, Ultramodern - 2
-    pub fn tier_index(&self) -> u8 {
-        match self {
-            Self::Vanguard(_) => 0,
-            Self::Trailblazer(_) => 1,
-            Self::Ultramodern(_) => 2,
-        }
+    #[pallet::genesis_config]
+    #[derive(frame_support::DefaultNoBound)]
+    pub struct GenesisConfig<T: Config> {
+        /// Accounts with preset reputation.
+        pub accounts: Vec<(T::AccountId, ReputationRecord)>,
     }
 
-    /// Init tier with rank relative to the given tier.
-    ///
-    /// If tier felt lower than **Vanguard 1**, it'll return `None`.
-    pub fn with_rank_relative_to(
-        relative_to: &Option<Self>,
-        new_points: ReputationPoint,
-    ) -> Option<Self> {
-        let new_rank = new_points.rank();
-
-        if new_rank == 0 {
-            return None;
-        }
-
-        let relative_to = match relative_to {
-            Some(r) => {
-                if new_rank == r.rank() {
-                    return *relative_to;
-                }
-                r
-            },
-            None => return Self::try_from_rank(new_rank),
-        };
-
-        let lower_index = relative_to.tier_index().saturating_sub(1);
-        let middle_rank = ceil(RANKS_PER_TIER as f64 / 2.0) as u8;
-        let zero_threshold = ReputationPoint::from_rank(lower_index + middle_rank);
-
-        if relative_to.relative_rank() == 0 && new_points <= zero_threshold {
-            if lower_index == 0 && lower_index == relative_to.tier_index() {
-                return None;
-            }
-
-            return Self::try_from_rank(lower_index + middle_rank);
-        }
-
-        if new_rank < relative_to.rank() {
-            let first_rank_points =
-                ReputationPoint::from_rank(relative_to.tier_index() * RANKS_PER_TIER + 1);
-
-            if new_points < first_rank_points && new_points > zero_threshold {
-                return Some(Self::with_zero_rank(relative_to.tier_index()));
+    #[pallet::genesis_build]
+    impl<T: Config> BuildGenesisConfig for GenesisConfig<T> {
+        fn build(&self) {
+            for (account, reputation) in &self.accounts {
+                AccountReputation::<T>::insert(account, reputation);
             }
         }
+    }
+}
 
-        Self::try_from_rank(new_rank)
+/// Notice that this pallet implements the `OnNewAccount` and `OnKilledAccount` traits from
+/// `frame_support`. If you want any account to have associated reputation with it, you need to
+/// specify `frame_system::Config` to use this pallet on `OnNewAccount`.
+///
+/// `OnKilledAccount` is used to remove orfan data from the store.
+impl<T: Config> Pallet<T> {
+    /// Updates the points for the time since the last time the account was updated.
+    pub fn update_points_for_time() {
+        let now = <frame_system::Pallet<T>>::block_number().saturated_into();
+        AccountReputation::<T>::translate(|_: T::AccountId, mut old: ReputationRecord| {
+            old.update_with_block_number(now);
+            Some(old)
+        });
     }
 
-    /// Init tier with zero rank.
-    ///
-    /// The argument is the index of the tier (Vanguard, Trailblazer or Ultramodern).
-    pub fn with_zero_rank(tier_index: u8) -> Self {
-        match tier_index {
-            0 => Self::Vanguard(0),
-            1 => Self::Trailblazer(0),
-            2 => Self::Ultramodern(0),
-            _ => unreachable!("There are only 3 tiers"),
+    /// Actually do the slash.
+    pub fn do_slash(account: &T::AccountId, points: ReputationPoint) -> DispatchResult {
+        let updated = <frame_system::Pallet<T>>::block_number().saturated_into();
+
+        AccountReputation::<T>::try_mutate_exists(account, |value| {
+            value
+                .as_mut()
+                .map(|old| {
+                    old.reputation.decrease(points);
+                    old.updated = updated;
+                })
+                .ok_or(Error::<T>::AccountNotFound)
+        })?;
+
+        Self::deposit_event(Event::ReputationSlashed { account: account.clone(), points });
+
+        Ok(())
+    }
+
+    /// Increase the points for an account by the given amount, creating it if it doesn't exist.
+    pub fn increase_creating(account: &T::AccountId, points: ReputationPoint) {
+        AccountReputation::<T>::mutate(account, |old| match old {
+            Some(rec) => rec.reputation.increase(points),
+            None => *old = Some(ReputationRecord::from(points)),
+        });
+    }
+
+    /// Actually increase points.
+    pub fn do_increase_points(account: &T::AccountId, points: ReputationPoint) -> DispatchResult {
+        <AccountReputation<T>>::try_mutate_exists(account, |value| {
+            value
+                .as_mut()
+                .map(|old| {
+                    old.reputation.increase(points);
+                })
+                .ok_or(Error::<T>::AccountNotFound)
+        })?;
+
+        Ok(())
+    }
+}
+
+impl<T: Config> OnNewAccount<T::AccountId> for Pallet<T> {
+    fn on_new_account(who: &T::AccountId) {
+        if AccountReputation::<T>::contains_key(who) {
+            return;
         }
+
+        let now = <frame_system::Pallet<T>>::block_number().saturated_into();
+        let new_rep = ReputationRecord::with_blocknumber(now);
+        AccountReputation::<T>::insert(who, new_rep);
     }
 }
 
-/// The reputation points type.
-#[derive(
-    Clone,
-    Copy,
-    Debug,
-    Decode,
-    DecodeWithMemTracking,
-    Default,
-    Encode,
-    Eq,
-    MaxEncodedLen,
-    Ord,
-    PartialEq,
-    PartialOrd,
-    TypeInfo,
-    serde::Deserialize,
-    serde::Serialize,
-)]
-#[scale_info(skip_type_params(T))]
-pub struct ReputationPoint(pub u64);
-
-impl ReputationPoint {
-    /// Create new reputation points.
-    pub const fn new(points: u64) -> Self {
-        Self(points)
-    }
-
-    /// Init reputation points from rank.
-    pub fn from_rank(rank: u8) -> Self {
-        ReputationPoint(
-            (ULTRAMODERN_3_POINTS.0 as f64
-                * pow(f64::from(rank) / f64::from(RANKS_PER_U3), CURVATURE)) as u64,
-        )
-    }
-
-    /// The corresponding reputation rank.
-    pub fn rank(&self) -> u8 {
-        let res = libm::pow(self.0 as f64 / ULTRAMODERN_3_POINTS.0 as f64, 1. / CURVATURE)
-            * RANKS_PER_U3 as f64;
-        let resulting_rank = ceil(res) as u8;
-        if &ReputationPoint::from_rank(resulting_rank) > self {
-            resulting_rank.saturating_sub(1)
-        } else {
-            resulting_rank
-        }
-    }
-}
-
-impl From<ReputationTier> for ReputationPoint {
-    fn from(tier: ReputationTier) -> Self {
-        Self::from_rank(tier.rank())
-    }
-}
-
-impl From<u64> for ReputationPoint {
-    fn from(value: u64) -> Self {
-        Self(value)
-    }
-}
-
-impl Deref for ReputationPoint {
-    type Target = u64;
-    fn deref(&self) -> &Self::Target {
-        &self.0
-    }
-}
-
-impl DerefMut for ReputationPoint {
-    fn deref_mut(&mut self) -> &mut Self::Target {
-        &mut self.0
-    }
-}
-
-impl AsRef<u64> for ReputationPoint {
-    fn as_ref(&self) -> &u64 {
-        &self.0
-    }
-}
-
-impl Add for ReputationPoint {
-    type Output = Self;
-    fn add(self, other: Self) -> Self {
-        Self(self.0 + other.0)
-    }
-}
-
-impl Zero for ReputationPoint {
-    fn zero() -> Self {
-        Self(0)
-    }
-    fn is_zero(&self) -> bool {
-        self.0 == 0
+impl<T: Config> OnKilledAccount<T::AccountId> for Pallet<T> {
+    fn on_killed_account(who: &T::AccountId) {
+        AccountReputation::<T>::remove(who);
     }
 }
