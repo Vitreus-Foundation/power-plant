@@ -13,7 +13,7 @@ use frame_support::{
     Twox64Concat,
 };
 use frame_system::{EnsureRoot, EnsureSigned, EnsureSignedBy};
-use pallet_reputation::{ReputationPoint, ReputationRecord, ReputationTier};
+use pallet_reputation::{ReputationInterface, ReputationPoint, ReputationRecord, ReputationTier};
 use parity_scale_codec::Compact;
 use sp_runtime::{
     testing::UintAuthorityId,
@@ -336,6 +336,7 @@ impl pallet_energy_generation::Config for Test {
     type Reward = MockReward;
     type RuntimeHoldReason = RuntimeHoldReason;
     type SessionInterface = Self;
+    type ReputationInterface = ReputationPallet;
     type SessionsPerEra = SessionsPerEra;
     type Slash = SlashMock;
     type SlashDeferDuration = SlashDeferDuration;
@@ -828,12 +829,21 @@ pub(crate) fn reputation_per_era() -> u64 {
     reputation_per_sessions(SessionsPerEra::get() as u64)
 }
 
+/// Add the reputation points to each validator, creating its record if it has none.
+pub(crate) fn reward_by_ids(
+    validators_points: impl IntoIterator<Item = (AccountId, ReputationPoint)>,
+) {
+    for (validator, points) in validators_points {
+        ReputationPallet::increase_creating(&validator, points);
+    }
+}
+
 pub(crate) fn reward_all_elected() {
     let rewards = <Test as Config>::SessionInterface::validators()
         .into_iter()
         .map(|v| (v, 1.into()));
 
-    <Pallet<Test>>::reward_by_ids(rewards)
+    reward_by_ids(rewards)
 }
 
 pub(crate) fn validator_controllers() -> Vec<AccountId> {

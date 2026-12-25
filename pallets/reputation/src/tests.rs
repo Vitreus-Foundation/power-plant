@@ -1,6 +1,6 @@
 use crate::{
-    mock::*, Error, Event, Reputation, ReputationPoint, ReputationRecord, ReputationTier,
-    RANKS_PER_TIER, REPUTATION_POINTS_PER_BLOCK,
+    mock::*, AccountReputation, Error, Event, Reputation, ReputationInterface, ReputationPoint,
+    ReputationRecord, ReputationTier, RANKS_PER_TIER, REPUTATION_POINTS_PER_BLOCK,
 };
 use frame_support::{assert_noop, assert_ok};
 
@@ -14,7 +14,7 @@ fn force_set_points_sets_record() {
         let account = user();
         assert_ok!(ReputationPallet::force_set_points(RuntimeOrigin::root(), account, points));
         assert_eq!(
-            ReputationPallet::reputation(account),
+            AccountReputation::<Test>::get(account),
             Some(ReputationRecord { reputation: points.into(), updated: block_number })
         );
         System::assert_last_event(Event::ReputationSetForcibly { account, points }.into());
@@ -48,7 +48,7 @@ fn increase_points_adds_to_existing_record() {
 
         let new_points = *points + (block_number - 1) * *REPUTATION_POINTS_PER_BLOCK;
         assert_eq!(
-            ReputationPallet::reputation(account),
+            AccountReputation::<Test>::get(account),
             Some(ReputationRecord { reputation: new_points.into(), updated: block_number })
         );
     });
@@ -81,7 +81,7 @@ fn slash_takes_points_from_existing_record() {
 
         let new_points = (block_number - 1) * *REPUTATION_POINTS_PER_BLOCK - *points;
         assert_eq!(
-            ReputationPallet::reputation(account),
+            AccountReputation::<Test>::get(account),
             Some(ReputationRecord { reputation: new_points.into(), updated: block_number })
         );
         System::assert_last_event(Event::ReputationSlashed { account, points }.into());
@@ -95,7 +95,7 @@ fn update_points_adds_points_for_time() {
         ReputationPallet::update_points_for_time();
         let account = user();
 
-        assert_eq!(ReputationPallet::reputation(account), None);
+        assert_eq!(AccountReputation::<Test>::get(account), None);
 
         // update the account points to insert it into the store
         assert_ok!(ReputationPallet::update_points(RuntimeOrigin::signed(account), account));
@@ -108,7 +108,7 @@ fn update_points_adds_points_for_time() {
 
         let new_points = (block_number - 1) * *REPUTATION_POINTS_PER_BLOCK;
         assert_eq!(
-            ReputationPallet::reputation(account),
+            AccountReputation::<Test>::get(account),
             Some(ReputationRecord { reputation: new_points.into(), updated: block_number })
         );
         System::assert_last_event(

@@ -105,7 +105,9 @@ use pallet_energy_fee::{CallFee, CustomFee};
 use pallet_grandpa::{
     fg_primitives, AuthorityId as GrandpaId, AuthorityList as GrandpaAuthorityList,
 };
-use pallet_reputation::{ReputationTier, RANKS_PER_TIER, REPUTATION_POINTS_PER_DAY};
+use pallet_reputation::{
+    ReputationInterface, ReputationTier, RANKS_PER_TIER, REPUTATION_POINTS_PER_DAY,
+};
 use pallet_transaction_payment::{FeeDetails, InclusionFee};
 // Frontier
 use fp_account::EthereumSignature;
@@ -774,7 +776,7 @@ impl Convert<&ReputationTier, FixedU64> for ReputationExposureMultiplier {
 impl ExposureMultiplier<AccountId> for ReputationExposureMultiplier {
     fn bonus_part(account_id: &AccountId) -> FixedU64 {
         Reputation::reputation(account_id)
-            .and_then(|record| record.reputation.tier())
+            .tier()
             .map(|tier| Self::convert(&tier))
             .unwrap_or_default()
     }
@@ -812,6 +814,7 @@ impl pallet_energy_generation::Config for Runtime {
     type Reward = ();
     type RuntimeHoldReason = RuntimeHoldReason;
     type SessionInterface = Self;
+    type ReputationInterface = Reputation;
     type SessionsPerEra = SessionsPerEra;
     type DisablingStrategy = pallet_energy_generation::UpToLimitDisablingStrategy;
     type Slash = ResolveTo<pallet_treasury::TreasuryAccountId<Runtime>, Balances>;
@@ -931,6 +934,7 @@ impl pallet_nac_managing::Config for Runtime {
     type AdminOrigin = EnsureRoot<Self::AccountId>;
     type WeightInfo = pallet_nac_managing::weights::SubstrateWeight<Runtime>;
     type Currency = Balances;
+    type ReputationInterface = Reputation;
     type OnVIPPChanged = Privileges;
     type NftCollectionId = NftCollectionId;
     type VIPPCollectionId = VIPPCollectionId;

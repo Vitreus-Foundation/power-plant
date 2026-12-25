@@ -202,6 +202,7 @@ impl pallet_nac_managing::Config for Test {
     type ValueLimit = ConstU32<50>;
     type WeightInfo = ();
     type Currency = Balances;
+    type ReputationInterface = Reputation;
     type VIPPCollectionId = VIPPCollectionId;
     type OnVIPPChanged = Privileges;
 }
@@ -384,6 +385,7 @@ impl pallet_energy_generation::Config for Test {
     type SlashDeferDuration = SlashDeferDuration;
     type AdminOrigin = EnsureOneOrRoot;
     type SessionInterface = Self;
+    type ReputationInterface = Reputation;
     type EraEnergyRateCalculator = ();
     type MaxCooperatorRewardedPerValidator = ConstU32<64>;
     type MaxUnlockingChunks = MaxUnlockingChunks;
