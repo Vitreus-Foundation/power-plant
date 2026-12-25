@@ -15,6 +15,7 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 ### Changed
 
 - Report the reward destination in the `Rewarded` event of `pallet-energy-generation`
+- Move the metadata types of `pallet-reputation` to new paths without changing their encoding
 
 ### Removed
 
