@@ -101,6 +101,10 @@ impl From<ReputationPoint> for ReputationRecord {
 }
 
 /// The reputation points of an account and its tier.
+///
+/// Reputations compare by tier first, then by the rank within the tier, and by points only when
+/// both are the same. A reputation without a tier is lower than any with one. Because of the zero
+/// rank, a higher reputation can have fewer points than a lower one.
 #[derive(
     Clone,
     Debug,
@@ -118,6 +122,7 @@ impl From<ReputationPoint> for ReputationRecord {
     serde::Serialize,
 )]
 pub struct Reputation {
+    // The field order defines the derived `Ord`.
     /// The reputation tier.
     pub(crate) tier: Option<ReputationTier>,
     /// The amount of reputation points.
