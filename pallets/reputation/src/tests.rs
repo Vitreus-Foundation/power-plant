@@ -5,7 +5,7 @@ use crate::{
 use frame_support::{assert_noop, assert_ok};
 
 #[test]
-fn can_set_points_forcefuly() {
+fn force_set_points_sets_record() {
     new_test_ext().execute_with(|| {
         let block_number = 27;
         System::set_block_number(block_number);
@@ -22,7 +22,7 @@ fn can_set_points_forcefuly() {
 }
 
 #[test]
-fn can_increase_points() {
+fn increase_points_adds_to_existing_record() {
     new_test_ext().execute_with(|| {
         System::set_block_number(1);
         ReputationPallet::update_points_for_time();
@@ -55,7 +55,7 @@ fn can_increase_points() {
 }
 
 #[test]
-fn can_slash() {
+fn slash_takes_points_from_existing_record() {
     new_test_ext().execute_with(|| {
         System::set_block_number(1);
         ReputationPallet::update_points_for_time();
@@ -89,7 +89,7 @@ fn can_slash() {
 }
 
 #[test]
-fn can_update_points_for_account() {
+fn update_points_adds_points_for_time() {
     new_test_ext().execute_with(|| {
         System::set_block_number(1);
         ReputationPallet::update_points_for_time();
@@ -118,7 +118,7 @@ fn can_update_points_for_account() {
 }
 
 #[test]
-fn tier_correct() {
+fn tier_matches_rank_of_points() {
     use ReputationTier::*;
 
     let mut reputation = Reputation::default();
@@ -172,7 +172,7 @@ fn tier_correct() {
 }
 
 #[test]
-fn zero_tiers_work() {
+fn falling_points_keep_tier_at_zero_rank() {
     use ReputationTier::*;
     let mut reputation = Reputation::default();
 
@@ -212,7 +212,7 @@ fn zero_tiers_work() {
 }
 
 #[test]
-fn increase_reputation_works() {
+fn reputation_increase_adds_points() {
     let mut reputation = Reputation::default();
     let init_rep = reputation.points;
 
@@ -222,7 +222,7 @@ fn increase_reputation_works() {
 }
 
 #[test]
-fn decrease_reputation_works() {
+fn reputation_decrease_subtracts_points() {
     let mut reputation = Reputation::default();
     reputation.update(1000.into());
     let init_rep = reputation.points;
@@ -233,7 +233,7 @@ fn decrease_reputation_works() {
 }
 
 #[test]
-fn ranks_are_stable() {
+fn from_rank_gives_minimum_points_of_rank() {
     for rank in 1..u8::MAX {
         let points = ReputationPoint::from_rank(rank);
         assert_eq!(rank, points.rank());
