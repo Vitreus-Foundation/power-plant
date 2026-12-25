@@ -1,36 +1,21 @@
-//! Reputation pallet provides users behavior evaluation. Any user gets basic reputation reward per
-//! block.
+//! Reputation of accounts, measured in points that grow with time spent in the network.
 //!
-//! The frequency of rewards/reputation updates is meant to be done by the pallet, which uses the
-//! reputation. To calculate the reputation for all users you should call
-//! `Pallet::update_points_for_time`. It's not an extrinsic, but it's cost operation because of the
-//! iteration via accounts, so don't call it very often.
+//! An account's reputation is a [`ReputationRecord`] in [`AccountReputation`]. Its [`Reputation`]
+//! holds the points and a [`ReputationTier`], which [`Reputation::update`] recalculates when the
+//! points change.
 //!
-//! Reputation is measured in `points`. The `points` can't be transfered, sold or bought. And you
-//! should avoid any mechanism for points movement between accounts, because as you get reputation
-//! per time, you could simply accumulate reputation between different accounts and get <N of
-//! accounts>x points rewards.
-//! Reputation Pallet Library
+//! The points for time are [`REPUTATION_POINTS_PER_BLOCK`] for every block since the record's
+//! `updated` block. [`Pallet::update_points_for_time`] adds them to every record, and the pallet
+//! that reads reputation decides when to call it. Other pallets add points with
+//! [`Pallet::increase_creating`] and [`Pallet::do_increase_points`] and take them away with
+//! [`Pallet::do_slash`]. Root can change them through the pallet's calls.
 //!
-//! This library provides the core functionality for evaluating user behavior within a Substrate-based blockchain.
-//! It defines the structure and logic for rewarding reputation to users and updating their reputation points.
+//! Points can't be transferred, sold or bought. Don't add a way to move them between accounts.
+//! Every account earns points for time, so moving them would let one holder collect the points of
+//! many accounts.
 //!
-//! # Features
-//! - Grants basic reputation rewards to users for every block, promoting positive behavior.
-//! - Includes functions for managing reputation updates across multiple users.
-//! - Offers an efficient mechanism for bulk updates of reputation points, using `Pallet::update_points_for_time`.
-//!
-//! # Structure
-//! - Contains the main entry points for the Reputation pallet, including public-facing functions.
-//! - Defines key traits, storage items, and runtime configuration for the pallet.
-//!
-//! # Usage
-//! - Call `Pallet::update_points_for_time` to perform reputation updates for all users, particularly when time-based changes are required.
-//! - This function is computationally intensive, as it iterates through all accounts, and should therefore be used with caution to avoid frequent execution.
-//!
-//! # Dependencies
-//! - Relies on Substrate FRAME macros and traits to build the pallet structure.
-//! - Uses types like `points` to quantify reputation, which are updated based on user activity and specific conditions.
+//! The [`OnNewAccount`] implementation of [`Pallet`] creates a record for a new account, and the
+//! [`OnKilledAccount`] one removes the record of a killed account.
 
 #![cfg_attr(not(feature = "std"), no_std)]
 #![warn(clippy::all)]
@@ -231,6 +216,8 @@ pub mod pallet {
 /// `OnKilledAccount` is used to remove orfan data from the store.
 impl<T: Config> Pallet<T> {
     /// Updates the points for the time since the last time the account was updated.
+    ///
+    /// It iterates over all records, so don't call it often.
     pub fn update_points_for_time() {
         let now = <frame_system::Pallet<T>>::block_number().saturated_into();
         AccountReputation::<T>::translate(|_: T::AccountId, mut old: ReputationRecord| {
