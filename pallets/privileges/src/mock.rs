@@ -202,6 +202,7 @@ impl pallet_nac_managing::Config for Test {
     type ValueLimit = ConstU32<50>;
     type WeightInfo = ();
     type Currency = Balances;
+    type ReputationInterface = Reputation;
     type VIPPCollectionId = VIPPCollectionId;
     type OnVIPPChanged = Privileges;
 }

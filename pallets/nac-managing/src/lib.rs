@@ -111,14 +111,14 @@ pub use pallet::*;
 use pallet_claiming::OnClaimHandler;
 use pallet_energy_fee::OnWithdrawFeeHandler;
 use pallet_nfts::{CollectionConfig, CollectionSettings, ItemConfig, ItemSettings, MintSettings};
-use pallet_reputation::{AccountReputation, ReputationPoint, ReputationRecord, ReputationTier};
+use pallet_reputation::{ReputationInterface, ReputationPoint, ReputationTier};
 use parity_scale_codec::{Decode, Encode, MaxEncodedLen};
 use sp_arithmetic::traits::Saturating;
 use sp_arithmetic::Perbill;
 use sp_runtime::traits::{Convert, Zero};
 use sp_runtime::{
     traits::{BlakeTwo256, Hash, MaybeSerializeDeserialize},
-    DispatchError, SaturatedConversion,
+    DispatchError,
 };
 use sp_std::prelude::*;
 pub use weights::WeightInfo;
@@ -161,9 +161,7 @@ pub mod pallet {
     pub struct Pallet<T>(_);
 
     #[pallet::config]
-    pub trait Config:
-        frame_system::Config + pallet_reputation::Config + pallet_balances::Config
-    {
+    pub trait Config: frame_system::Config + pallet_balances::Config {
         /// Registry for the minted NFTs.
         type Nfts: Inspect<Self::AccountId, ItemId = Self::ItemId, CollectionId = Self::CollectionId>
             + Mutate<Self::AccountId, ItemConfig>
@@ -201,6 +199,9 @@ pub mod pallet {
             Moment = BlockNumberFor<Self>,
             Balance = <Self as pallet_balances::Config>::Balance,
         >;
+
+        /// Interface for reading and changing the reputation of accounts.
+        type ReputationInterface: ReputationInterface<Self::AccountId>;
 
         /// Handler for VIPP members.
         type OnVIPPChanged: OnVippStatusHandler<
@@ -384,7 +385,7 @@ impl<T: Config> Pallet<T> {
 
         T::Nfts::mint_into(&collection, &item_id, &owner, &item_config, true)?;
 
-        pallet_reputation::Pallet::<T>::increase_creating(
+        T::ReputationInterface::increase_creating(
             &owner,
             ReputationPoint::from(ReputationTier::Vanguard(1)),
         );
@@ -718,13 +719,9 @@ impl<T: Config> Convert<&T::AccountId, Option<u8>> for Pallet<T> {
 
 impl<T: Config> OnNewAccount<T::AccountId> for Pallet<T> {
     fn on_new_account(who: &T::AccountId) {
-        if AccountReputation::<T>::contains_key(who) {
+        if !T::ReputationInterface::create_record(who) {
             return;
         }
-        // Add reputation points to account.
-        let now = <frame_system::Pallet<T>>::block_number().saturated_into();
-        let new_rep = ReputationRecord::with_blocknumber(now);
-        AccountReputation::<T>::insert(who, new_rep);
 
         // Add default NAC NFT to account.
         let collection = T::NftCollectionId::get();
