@@ -214,19 +214,8 @@ pub mod pallet {
 }
 
 impl<T: Config> Pallet<T> {
-    /// Updates the points for the time since the last time the account was updated.
-    ///
-    /// It iterates over all records, so don't call it often.
-    pub fn update_points_for_time() {
-        let now = <frame_system::Pallet<T>>::block_number().saturated_into();
-        AccountReputation::<T>::translate(|_: T::AccountId, mut old: ReputationRecord| {
-            old.update_with_block_number(now);
-            Some(old)
-        });
-    }
-
     /// Actually do the slash.
-    pub fn do_slash(account: &T::AccountId, points: ReputationPoint) -> DispatchResult {
+    fn do_slash(account: &T::AccountId, points: ReputationPoint) -> DispatchResult {
         let updated = <frame_system::Pallet<T>>::block_number().saturated_into();
 
         AccountReputation::<T>::try_mutate_exists(account, |value| {
@@ -244,16 +233,8 @@ impl<T: Config> Pallet<T> {
         Ok(())
     }
 
-    /// Increase the points for an account by the given amount, creating it if it doesn't exist.
-    pub fn increase_creating(account: &T::AccountId, points: ReputationPoint) {
-        AccountReputation::<T>::mutate(account, |old| match old {
-            Some(rec) => rec.reputation.increase(points),
-            None => *old = Some(ReputationRecord::from(points)),
-        });
-    }
-
     /// Actually increase points.
-    pub fn do_increase_points(account: &T::AccountId, points: ReputationPoint) -> DispatchResult {
+    fn do_increase_points(account: &T::AccountId, points: ReputationPoint) -> DispatchResult {
         <AccountReputation<T>>::try_mutate_exists(account, |value| {
             value
                 .as_mut()
@@ -321,13 +302,15 @@ impl<T: Config> ReputationInterface<T::AccountId> for Pallet<T> {
             return false;
         }
 
-        let now = <frame_system::Pallet<T>>::block_number().saturated_into();
-        AccountReputation::<T>::insert(who, ReputationRecord::with_blocknumber(now));
+        AccountReputation::<T>::insert(who, ReputationRecord::with_now::<T>());
         true
     }
 
     fn increase_creating(who: &T::AccountId, points: ReputationPoint) {
-        Self::increase_creating(who, points)
+        AccountReputation::<T>::mutate(who, |old| match old {
+            Some(rec) => rec.reputation.increase(points),
+            None => *old = Some(ReputationRecord::from(points)),
+        });
     }
 
     fn increase_existing(who: &T::AccountId, points: ReputationPoint) {
@@ -345,6 +328,10 @@ impl<T: Config> ReputationInterface<T::AccountId> for Pallet<T> {
     }
 
     fn update_points_for_time() {
-        Self::update_points_for_time()
+        let now = <frame_system::Pallet<T>>::block_number().saturated_into();
+        AccountReputation::<T>::translate(|_: T::AccountId, mut old: ReputationRecord| {
+            old.update_with_block_number(now);
+            Some(old)
+        });
     }
 }

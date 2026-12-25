@@ -13,7 +13,7 @@ use frame_support::{
     Twox64Concat,
 };
 use frame_system::{EnsureRoot, EnsureSigned, EnsureSignedBy};
-use pallet_reputation::{ReputationPoint, ReputationRecord, ReputationTier};
+use pallet_reputation::{ReputationInterface, ReputationPoint, ReputationRecord, ReputationTier};
 use parity_scale_codec::Compact;
 use sp_runtime::{
     testing::UintAuthorityId,

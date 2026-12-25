@@ -1,6 +1,6 @@
 use crate::{
-    mock::*, Error, Event, Reputation, ReputationPoint, ReputationRecord, ReputationTier,
-    RANKS_PER_TIER, REPUTATION_POINTS_PER_BLOCK,
+    mock::*, Error, Event, Reputation, ReputationInterface, ReputationPoint, ReputationRecord,
+    ReputationTier, RANKS_PER_TIER, REPUTATION_POINTS_PER_BLOCK,
 };
 use frame_support::{assert_noop, assert_ok};
 
