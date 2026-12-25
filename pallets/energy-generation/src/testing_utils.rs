@@ -29,10 +29,7 @@ use sp_io::hashing::blake2_256;
 
 use frame_support::{
     pallet_prelude::*,
-    traits::{
-        fungible::{Inspect, Mutate},
-        Currency,
-    },
+    traits::fungible::{Inspect, Mutate},
 };
 use sp_runtime::{traits::StaticLookup, Perbill};
 use sp_std::prelude::*;
@@ -58,8 +55,8 @@ pub fn create_funded_user<T: Config>(
     balance_factor: u32,
 ) -> T::AccountId {
     let user = account(string, n, SEED);
-    let balance = T::Currency::minimum_balance() * balance_factor.into();
-    let _ = T::Currency::make_free_balance_be(&user, balance);
+    let balance = T::StakeCurrency::minimum_balance() * balance_factor.into();
+    let _ = T::StakeCurrency::set_balance(&user, balance);
     user
 }
 

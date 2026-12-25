@@ -9,8 +9,8 @@ use frame_support::{
     pallet_prelude::*,
     storage::bounded_btree_set::BoundedBTreeSet,
     traits::{
-        fungible::Inspect as _,
-        tokens::{fungibles::Balanced, Precision},
+        fungible::{Balanced as _, Inspect as _},
+        tokens::Precision,
         DefensiveResult, Get, OnUnbalanced,
     },
     weights::Weight,
@@ -348,12 +348,12 @@ impl<T: Config> Pallet<T> {
             validator_stash: ledger.stash.clone(),
         });
 
-        let mut total_imbalance = EnergyDebtOf::<T>::zero(T::EnergyAssetId::get());
+        let mut total_imbalance = EnergyDebtOf::<T>::zero();
         // We can now make total validator payout:
         if let Some(imbalance) =
             Self::make_payout(&ledger.stash, validator_staking_payout + validator_commission_payout)
         {
-            total_imbalance.subsume(imbalance).unwrap_or_default();
+            total_imbalance.subsume(imbalance);
         }
 
         // `WeightInfo::payout_stakers_alive_staked` always assumes at least a validator is paid
@@ -370,7 +370,7 @@ impl<T: Config> Pallet<T> {
                 cooperator_exposure_part * validator_leftover_payout;
             // We can now make cooperator payout:
             if let Some(imbalance) = Self::make_payout(&cooperator.who, cooperator_reward) {
-                total_imbalance.subsume(imbalance).unwrap_or_default();
+                total_imbalance.subsume(imbalance);
             }
         }
 
@@ -399,14 +399,7 @@ impl<T: Config> Pallet<T> {
             RewardDestination::None => return None,
         };
 
-        let outcome = pallet_assets::Pallet::<T>::deposit(
-            T::EnergyAssetId::get(),
-            &dest_account,
-            amount,
-            Precision::Exact,
-        );
-
-        match outcome {
+        match T::EnergyAsset::deposit(&dest_account, amount, Precision::Exact) {
             Ok(imbalance) => {
                 Self::deposit_event(Event::<T>::Rewarded {
                     stash: stash.clone(),
