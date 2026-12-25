@@ -22,6 +22,7 @@ libm = { workspace = true }
 [dev-dependencies]
 sp-io = { workspace = true }
 frame-benchmarking = { workspace = true }
+rstest = { workspace = true }
 
 [features]
 default = ["std"]
