@@ -55,9 +55,6 @@ pub const RANKS_PER_TIER: u8 = 3;
     TypeInfo,
 )]
 #[cfg_attr(test, derive(Debug))]
-#[scale_info(skip_type_params(T))]
-// we use `T: Config`, instead of `T: UniqueSaturatedInfo`, because `UniqueSaturationInto` would
-// require `Config` anyway.
 pub struct ReputationRecord {
     /// The amount of reputation.
     pub reputation: Reputation,
@@ -102,7 +99,7 @@ impl From<ReputationPoint> for ReputationRecord {
     }
 }
 
-#[allow(missing_docs)]
+/// The reputation points of an account and its tier.
 #[derive(
     Clone,
     Debug,
@@ -176,7 +173,11 @@ impl From<u64> for Reputation {
 }
 
 /// The reputation score levels (as per the research).
-#[allow(missing_docs)]
+///
+/// Each variant holds the account's rank relative to the tier. Vanguard and Trailblazer have
+/// [`RANKS_PER_TIER`] ranks each, and Ultramodern has all the ranks above them. The zero rank
+/// means that the points fell below the tier's first rank, but
+/// [`ReputationTier::with_rank_relative_to`] keeps the account in the tier until they fall further.
 #[derive(
     Clone,
     Copy,
@@ -194,8 +195,11 @@ impl From<u64> for Reputation {
     serde::Serialize,
 )]
 pub enum ReputationTier {
+    /// The lowest tier.
     Vanguard(u8),
+    /// The middle tier.
     Trailblazer(u8),
+    /// The highest tier.
     Ultramodern(u8),
 }
 
@@ -319,7 +323,6 @@ impl ReputationTier {
     serde::Deserialize,
     serde::Serialize,
 )]
-#[scale_info(skip_type_params(T))]
 pub struct ReputationPoint(pub u64);
 
 impl ReputationPoint {
