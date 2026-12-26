@@ -119,6 +119,36 @@ fn slash_takes_points_from_existing_record() {
 }
 
 #[test]
+fn slash_keeps_points_for_time_since_last_update() {
+    new_test_ext().execute_with(|| {
+        let updated = 10;
+        System::set_block_number(updated);
+        let account = user();
+        let points = 100;
+        assert_ok!(ReputationPallet::force_set_points(
+            RuntimeOrigin::root(),
+            account,
+            points.into()
+        ));
+
+        let block_number = 50;
+        System::set_block_number(block_number);
+        // Larger than the stored points, so a slash taken before the points for time gives
+        // another result.
+        let slashed = 500.into();
+        assert_ok!(ReputationPallet::slash(RuntimeOrigin::root(), account, slashed));
+
+        let new_points =
+            points + (block_number - updated) * *REPUTATION_POINTS_PER_BLOCK - *slashed;
+        assert_eq!(
+            AccountReputation::<Test>::get(account),
+            Some(ReputationRecord { reputation: new_points.into(), updated: block_number })
+        );
+        System::assert_last_event(Event::ReputationSlashed { account, points: slashed }.into());
+    });
+}
+
+#[test]
 fn update_points_adds_points_for_time() {
     new_test_ext().execute_with(|| {
         System::set_block_number(1);

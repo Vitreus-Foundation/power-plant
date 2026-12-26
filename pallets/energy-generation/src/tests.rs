@@ -2605,6 +2605,8 @@ fn slashing_performed_according_exposure() {
     // ratio to some validator reputation threshold.
     ExtBuilder::default().build_and_execute(|| {
         assert_eq!(PowerPlant::eras_stakers(active_era(), 11).own, 1000);
+        // Add the points for time up to this block, so the slash takes from the points read here.
+        ReputationPallet::update_points_for_time();
         let init_reputation_11 = *ReputationPallet::reputation(&11).points();
 
         // Handle an offence with a historical exposure.
@@ -2887,6 +2889,8 @@ fn invulnerables_are_not_slashed() {
         assert_eq!(stakeable_balance(&11), 1000);
         assert_eq!(stakeable_balance(&21), 2000);
 
+        // Add the points for time up to this block, so the slash takes from the points read here.
+        ReputationPallet::update_points_for_time();
         let initial_reputation_11 = *ReputationPallet::reputation(&11).points();
         let exposure_21 = PowerPlant::eras_stakers(active_era(), 21);
         let initial_reputation_21 = *ReputationPallet::reputation(&21).points();
@@ -3055,6 +3059,9 @@ fn garbage_collection_after_slashing() {
         .balance_factor(2)
         .build_and_execute(|| {
             assert_eq!(stakeable_balance(&11), 2000);
+            // Add the points for time up to this block, so the slash takes from the points read
+            // here.
+            ReputationPallet::update_points_for_time();
             let initial_reputation_11 = *ReputationPallet::reputation(&11).points();
 
             on_offence_now(
@@ -3382,7 +3389,7 @@ fn deferred_slashes_are_deferred() {
             // after being deferred for at least 2 full eras.
             mock::start_active_era(4);
 
-            let rep_rewards = reputation_per_sessions(2) + reputation_per_era() * 2;
+            let rep_rewards = reputation_per_era() * 3;
 
             assert_eq_error_rate!(
                 *ReputationPallet::reputation(&11).points(),
@@ -3630,16 +3637,12 @@ fn staker_cannot_bail_deferred_slash() {
 
         assert_eq_error_rate!(
             *ReputationPallet::reputation(&11).points(),
-            initial_reputation_11 + reputation_per_era() * 3
-                - reputation_per_sessions(1)
-                - slash_11,
+            initial_reputation_11 + reputation_per_era() * 3 - slash_11,
             1
         );
         assert_eq_error_rate!(
             *ReputationPallet::reputation(&101).points(),
-            initial_reputation_101 + reputation_per_era() * 3
-                - reputation_per_sessions(1)
-                - slash_101,
+            initial_reputation_101 + reputation_per_era() * 3 - slash_101,
             1
         );
 

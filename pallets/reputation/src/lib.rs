@@ -221,8 +221,8 @@ impl<T: Config> Pallet<T> {
             value
                 .as_mut()
                 .map(|old| {
+                    old.update_with_block_number(updated);
                     old.reputation.decrease(points);
-                    old.updated = updated;
                 })
                 .ok_or(Error::<T>::AccountNotFound)
         })?;
