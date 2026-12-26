@@ -5,14 +5,18 @@
 //! [`DEV_RUNTIME_PRESET`] by default.
 
 use crate::{
-    areas::TreasuryPalletId, opaque::SessionKeys, vnrg, vtrs, AccountId, AssetsConfig, BabeConfig,
-    Balance, BalancesConfig, ConfigurationConfig, CouncilConfig, DynamicEnergyConfig,
-    EVMChainIdConfig, EnergyBroker, EnergyBrokerConfig, EnergyGenerationConfig, ImOnlineId,
-    NacManagingConfig, PrivilegesConfig, ReputationConfig, ReputationPoint, RuntimeGenesisConfig,
-    SessionConfig, StakerStatus, SudoConfig, TechnicalCommitteeConfig, BABE_GENESIS_EPOCH_CONFIG,
+    areas::TreasuryPalletId,
+    opaque::SessionKeys,
+    precompiles::assets::{asset_precompile_address, REVERT_CODE},
+    vnrg, vtrs, AccountId, AssetId, AssetsConfig, BabeConfig, Balance, BalancesConfig,
+    ConfigurationConfig, CouncilConfig, DynamicEnergyConfig, EVMChainIdConfig, EVMConfig,
+    EnergyBroker, EnergyBrokerConfig, EnergyGenerationConfig, ImOnlineId, NacManagingConfig,
+    PrivilegesConfig, ReputationConfig, ReputationPoint, RuntimeGenesisConfig, SessionConfig,
+    StakerStatus, SudoConfig, TechnicalCommitteeConfig, BABE_GENESIS_EPOCH_CONFIG,
     COLLABORATIVE_VALIDATOR_REPUTATION_THRESHOLD, LNRG, SNRG, VNRG,
 };
-use alloc::{vec, vec::Vec};
+use alloc::{collections::BTreeMap, vec, vec::Vec};
+use fp_evm::GenesisAccount;
 use frame_support::build_struct_json_patch;
 use hex_literal::hex;
 use pallet_grandpa::AuthorityId as GrandpaId;
@@ -20,7 +24,7 @@ use polkadot_primitives::{AssignmentId, ValidatorId};
 use sp_authority_discovery::AuthorityId as AuthorityDiscoveryId;
 use sp_consensus_babe::AuthorityId as BabeId;
 use sp_consensus_beefy::ecdsa_crypto::AuthorityId as BeefyId;
-use sp_core::{crypto::get_public_from_string_or_panic, ecdsa};
+use sp_core::{crypto::get_public_from_string_or_panic, ecdsa, H160, U256};
 use sp_genesis_builder::{PresetId, DEV_RUNTIME_PRESET, LOCAL_TESTNET_RUNTIME_PRESET};
 use sp_runtime::{traits::AccountIdConversion, Perbill};
 
@@ -121,6 +125,13 @@ fn dev_chain_genesis(
         .map(|(stash, _)| (*stash, *stash, STASH, StakerStatus::Validator))
         .collect::<Vec<_>>();
 
+    let genesis_assets = vec![
+        (VNRG::get(), root_key, false, 1),
+        (SNRG::get(), root_key, false, 1),
+        (LNRG::get(), root_key, false, 1),
+    ];
+    let evm_accounts = evm_genesis_accounts(genesis_assets.iter().map(|(id, ..)| *id));
+
     build_struct_json_patch!(RuntimeGenesisConfig {
         sudo: SudoConfig { key: Some(root_key) },
         balances: BalancesConfig {
@@ -135,13 +146,10 @@ fn dev_chain_genesis(
             members: endowed_accounts.iter().cloned().take(3).collect::<Vec<_>>()
         },
         evm_chain_id: EVMChainIdConfig { chain_id },
+        evm: EVMConfig { accounts: evm_accounts },
         energy_broker: EnergyBrokerConfig { energy_capacity: Some(BROKER_ENERGY_CAPACITY) },
         assets: AssetsConfig {
-            assets: vec![
-                (VNRG::get(), root_key, false, 1),
-                (SNRG::get(), root_key, false, 1),
-                (LNRG::get(), root_key, false, 1),
-            ],
+            assets: genesis_assets,
             metadata: vec![
                 (VNRG::get(), "Energy".as_bytes().to_vec(), "VNRG".as_bytes().to_vec(), 18),
                 (SNRG::get(), "Static Energy".as_bytes().to_vec(), "SNRG".as_bytes().to_vec(), 18),
@@ -209,6 +217,27 @@ fn authority_keys_from_seed(seed: &str) -> (AccountId, SessionKeys) {
             beefy: get_public_from_string_or_panic::<BeefyId>(seed),
         },
     )
+}
+
+/// Assets created at genesis skip `EvmRevertCode`, so pallet-evm's genesis writes its code at
+/// their ERC-20 precompiles. It writes the code through `create_account`, as the callback does,
+/// so the callback removes it when such an asset is destroyed.
+fn evm_genesis_accounts(
+    asset_ids: impl IntoIterator<Item = AssetId>,
+) -> BTreeMap<H160, GenesisAccount> {
+    asset_ids
+        .into_iter()
+        .filter_map(asset_precompile_address)
+        .map(|address| {
+            let account = GenesisAccount {
+                nonce: U256::zero(),
+                balance: U256::zero(),
+                storage: Default::default(),
+                code: REVERT_CODE.to_vec(),
+            };
+            (address, account)
+        })
+        .collect()
 }
 
 fn default_parachains_host_configuration(

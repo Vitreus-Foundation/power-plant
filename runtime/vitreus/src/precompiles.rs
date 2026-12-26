@@ -1,7 +1,8 @@
-use frame_support::traits::ConstU64;
+use frame_support::traits::{ConstU64, GetDefault};
 use pallet_evm_precompile_balances_erc20::{Erc20BalancesPrecompile, Erc20Metadata};
 use pallet_evm_precompile_modexp::Modexp;
 use pallet_evm_precompile_simple::{ECRecover, ECRecoverPublicKey, Identity, Ripemd160, Sha256};
+use pallet_evm_precompileset_assets_erc20::Erc20AssetsPrecompileSet;
 
 use precompile_utils::precompile_set::*;
 
@@ -64,10 +65,105 @@ type VitreusPrecompilesAt<R> = (
 /// 0-1023: Ethereum Mainnet Precompiles
 /// 1024-2047 Precompiles that are not in Ethereum Mainnet but are neither Vitreus specific
 /// 2048-4095 Vitreus specific precompiles
+/// An asset's ERC-20 precompile sits at [`assets::asset_precompile_address`].
 pub type VitreusPrecompiles<R> = PrecompileSetBuilder<
     R,
     (
         // Skip precompiles if out of range.
         PrecompilesInRangeInclusive<(AddressU64<1>, AddressU64<4095>), VitreusPrecompilesAt<R>>,
+        // An asset's address starts with its id, so `PrecompileSetStartingWith` gets an empty
+        // prefix and the set checks the whole address in `account_to_asset_id`.
+        PrecompileSetStartingWith<
+            GetDefault,
+            Erc20AssetsPrecompileSet<R>,
+            (CallableByContract, CallableByPrecompile),
+        >,
     ),
 >;
+
+pub mod assets {
+    use crate::{AccountId, AssetId, Runtime, EVM, VNRG};
+    use alloc::vec::Vec;
+    use frame_support::traits::Defensive;
+    use pallet_assets::AssetsCallback;
+    use pallet_evm::AccountCodes;
+    use pallet_evm_precompileset_assets_erc20::AccountIdAssetIdConversion;
+    use sp_core::H160;
+
+    /// The bytes after the asset id in [`asset_precompile_address`].
+    const ASSET_PRECOMPILE_SUFFIX: [u8; 16] =
+        hex_literal::hex!("000000000000000000000000 0120 0000");
+
+    /// An asset's ERC-20 precompile address, or `None` for VNRG and for an id beyond `u32`.
+    ///
+    /// The address follows pallet-revive's layout of a precompile set, with the asset id in the
+    /// first 4 bytes and the set's prefix 0x0120 in bytes 16 and 17. Asset Hub uses the same
+    /// prefix for its trust-backed assets.
+    ///
+    /// VNRG has none because it is the EVM's native currency, and an ERC-20 for it would be a
+    /// second way to spend the balance that pays for gas.
+    pub fn asset_precompile_address(asset_id: AssetId) -> Option<H160> {
+        if asset_id == VNRG::get() {
+            return None;
+        }
+
+        let mut address = [0u8; 20];
+        address[..4].copy_from_slice(&u32::try_from(asset_id).ok()?.to_be_bytes());
+        address[4..].copy_from_slice(&ASSET_PRECOMPILE_SUFFIX);
+        Some(H160(address))
+    }
+
+    impl AccountIdAssetIdConversion<AccountId, AssetId> for Runtime {
+        fn account_to_asset_id(account: AccountId) -> Option<(Vec<u8>, AssetId)> {
+            let [a, b, c, d, suffix @ ..] = account.0;
+            let asset_id = u32::from_be_bytes([a, b, c, d]).into();
+
+            if suffix == ASSET_PRECOMPILE_SUFFIX && asset_id != VNRG::get() {
+                Some((suffix.to_vec(), asset_id))
+            } else {
+                None
+            }
+        }
+
+        fn asset_id_to_account(_prefix: &[u8], asset_id: AssetId) -> AccountId {
+            asset_precompile_address(asset_id)
+                .map(AccountId::from)
+                .defensive_unwrap_or_default()
+        }
+    }
+
+    /// `PUSH1 0 PUSH1 0 REVERT`, the code pallet-revive also reports at its precompiles' addresses.
+    pub const REVERT_CODE: [u8; 5] = hex_literal::hex!("60006000fd");
+
+    /// Writes code that reverts at an asset's ERC-20 precompile address when the asset is created
+    /// and removes it when the asset is destroyed.
+    ///
+    /// Contracts and tools that check an address for code before calling it see the precompile
+    /// only with code there. A call with less gas than one storage read skips the precompile and
+    /// runs this code, so it reverts instead of succeeding with an empty answer. Creating an asset
+    /// whose address already holds code fails with `CallbackFailed`.
+    pub struct EvmRevertCode;
+    impl AssetsCallback<AssetId, AccountId> for EvmRevertCode {
+        fn created(id: &AssetId, _owner: &AccountId) -> Result<(), ()> {
+            if let Some(address) = asset_precompile_address(*id) {
+                frame_support::ensure!(!AccountCodes::<Runtime>::contains_key(address), ());
+                EVM::create_account(address, REVERT_CODE.to_vec(), None).map_err(|_| ())?;
+            }
+
+            Ok(())
+        }
+
+        fn destroyed(id: &AssetId) -> Result<(), ()> {
+            // `remove_account` drops the sufficient reference that `create_account` took, so it
+            // runs only where code was written. Assets created at genesis skip `created` and may
+            // have no code.
+            if let Some(address) = asset_precompile_address(*id) {
+                if AccountCodes::<Runtime>::contains_key(address) {
+                    EVM::remove_account(&address);
+                }
+            }
+
+            Ok(())
+        }
+    }
+}
