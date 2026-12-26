@@ -272,6 +272,9 @@ pub trait ReputationInterface<AccountId> {
     fn create_record(who: &AccountId) -> bool;
 
     /// Add `points` to the reputation of `who`, creating a record if it has none.
+    ///
+    /// A new record earns points for time from the current block, as one from
+    /// [`Self::create_record`] does.
     fn increase_creating(who: &AccountId, points: ReputationPoint);
 
     /// Add `points` to the reputation of `who` if it has a record.
@@ -306,9 +309,11 @@ impl<T: Config> ReputationInterface<T::AccountId> for Pallet<T> {
     }
 
     fn increase_creating(who: &T::AccountId, points: ReputationPoint) {
-        AccountReputation::<T>::mutate(who, |old| match old {
-            Some(rec) => rec.reputation.increase(points),
-            None => *old = Some(ReputationRecord::from(points)),
+        AccountReputation::<T>::mutate(who, |record| {
+            record
+                .get_or_insert_with(ReputationRecord::with_now::<T>)
+                .reputation
+                .increase(points)
         });
     }
 
