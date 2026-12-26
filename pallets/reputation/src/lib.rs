@@ -4,11 +4,11 @@
 //! holds the points and a [`ReputationTier`], which [`Reputation::update`] recalculates when the
 //! points change.
 //!
-//! The points for time are [`REPUTATION_POINTS_PER_BLOCK`] for every block since the record's
-//! `updated` block. [`ReputationInterface::update_points_for_time`] adds them to every record, and
-//! the pallet that reads reputation decides when to call it. Other pallets read and change
-//! reputation through [`ReputationInterface`], which [`Pallet`] implements. Root can change the
-//! points through the pallet's calls.
+//! The points for time are [`REPUTATION_POINTS_PER_BLOCK`] for every block. A record includes them
+//! only up to its `updated` block, and [`ReputationInterface::reputation`] and the
+//! [`Pallet::reputation`] view function return the reputation at the current block. Other pallets
+//! read and change reputation through [`ReputationInterface`], which [`Pallet`] implements. Root
+//! can change the points through the pallet's calls.
 //!
 //! Points can't be transferred, sold or bought. Don't add a way to move them between accounts.
 //! Every account earns points for time, so moving them would let one holder collect the points of
@@ -45,7 +45,9 @@ pub mod weights;
 #[allow(missing_docs)]
 #[frame_support::pallet]
 pub mod pallet {
-    use crate::{weights::WeightInfo, ReputationPoint, ReputationRecord, ReputationTier};
+    use crate::{
+        weights::WeightInfo, Reputation, ReputationPoint, ReputationRecord, ReputationTier,
+    };
     use frame_support::pallet_prelude::*;
     use frame_system::pallet_prelude::*;
     use sp_runtime::SaturatedConversion;
@@ -61,7 +63,10 @@ pub mod pallet {
         type WeightInfo: WeightInfo;
     }
 
-    /// Reputation per account storage.
+    /// The reputation record of each account.
+    ///
+    /// A record includes the points for time only up to its `updated` block. The `reputation`
+    /// view function returns the reputation at the current block.
     #[pallet::storage]
     pub type AccountReputation<T: Config> =
         StorageMap<_, Twox64Concat, T::AccountId, ReputationRecord>;
@@ -76,8 +81,6 @@ pub mod pallet {
         ReputationIncreased { account: T::AccountId, points: ReputationPoint },
         /// Reputation of an account is slashed by the number of points.
         ReputationSlashed { account: T::AccountId, points: ReputationPoint },
-        /// Reputation of an account is updated.
-        ReputationUpdated { account: T::AccountId, points: ReputationPoint },
         /// Failed to increase the reputation of an account.
         ReputationIncreaseFailed {
             account: T::AccountId,
@@ -153,27 +156,6 @@ pub mod pallet {
             Ok(())
         }
 
-        /// Update points for a single account with reputation points for time being in the network.
-        /// Can be called by any signed origin.
-        ///
-        /// If an account is not exists, it will be created with 0 points.
-        #[pallet::call_index(3)]
-        #[pallet::weight(T::WeightInfo::update_points())]
-        pub fn update_points(origin: OriginFor<T>, account: T::AccountId) -> DispatchResult {
-            let _ = ensure_signed(origin)?;
-            let now = <frame_system::Pallet<T>>::block_number().saturated_into();
-            let mut record = <AccountReputation<T>>::get(&account)
-                .unwrap_or_else(|| ReputationRecord::with_blocknumber(now));
-            record.update_with_block_number(now);
-            let points = record.reputation.points;
-
-            <AccountReputation<T>>::insert(&account, record);
-
-            Self::deposit_event(Event::ReputationUpdated { account, points });
-
-            Ok(())
-        }
-
         /// Force reset reputation points for all accounts.
         ///
         /// The dispatch origin must be Root. Every record gets the points of Vanguard 1.
@@ -192,6 +174,17 @@ pub mod pallet {
             Self::deposit_event(Event::ReputationResetForcibly { points });
 
             Ok(())
+        }
+    }
+
+    #[pallet::view_functions]
+    impl<T: Config> Pallet<T> {
+        /// The reputation of an account at the current block.
+        ///
+        /// Unlike the record in `AccountReputation`, it includes the points for time since the
+        /// record's `updated` block. It is `None` for an account without a record.
+        pub fn reputation(who: T::AccountId) -> Option<Reputation> {
+            Self::current_reputation(&who)
         }
     }
 
@@ -220,10 +213,7 @@ impl<T: Config> Pallet<T> {
         AccountReputation::<T>::try_mutate_exists(account, |value| {
             value
                 .as_mut()
-                .map(|old| {
-                    old.update_with_block_number(updated);
-                    old.reputation.decrease(points);
-                })
+                .map(|old| old.decrease_at(updated, points))
                 .ok_or(Error::<T>::AccountNotFound)
         })?;
 
@@ -234,16 +224,21 @@ impl<T: Config> Pallet<T> {
 
     /// Actually increase points.
     fn do_increase_points(account: &T::AccountId, points: ReputationPoint) -> DispatchResult {
+        let updated = <frame_system::Pallet<T>>::block_number().saturated_into();
+
         <AccountReputation<T>>::try_mutate_exists(account, |value| {
             value
                 .as_mut()
-                .map(|old| {
-                    old.reputation.increase(points);
-                })
+                .map(|old| old.increase_at(updated, points))
                 .ok_or(Error::<T>::AccountNotFound)
         })?;
 
         Ok(())
+    }
+
+    fn current_reputation(who: &T::AccountId) -> Option<Reputation> {
+        let now = <frame_system::Pallet<T>>::block_number().saturated_into();
+        AccountReputation::<T>::get(who).map(|record| record.reputation_at(now))
     }
 }
 
@@ -261,7 +256,7 @@ impl<T: Config> OnKilledAccount<T::AccountId> for Pallet<T> {
 
 /// Reputation of accounts, as other pallets read and change it.
 pub trait ReputationInterface<AccountId> {
-    /// The reputation of `who`.
+    /// The reputation of `who` at the current block, with the points for time up to it.
     ///
     /// An account without a record has the default reputation, with no points and no tier.
     fn reputation(who: &AccountId) -> Reputation;
@@ -287,16 +282,11 @@ pub trait ReputationInterface<AccountId> {
     ///
     /// The points don't go below zero. Fails if `who` has no record.
     fn slash(who: &AccountId, points: ReputationPoint) -> DispatchResult;
-
-    /// Add the points for time up to the current block to every record.
-    fn update_points_for_time();
 }
 
 impl<T: Config> ReputationInterface<T::AccountId> for Pallet<T> {
     fn reputation(who: &T::AccountId) -> Reputation {
-        AccountReputation::<T>::get(who)
-            .map(|record| record.reputation)
-            .unwrap_or_default()
+        Self::current_reputation(who).unwrap_or_default()
     }
 
     fn create_record(who: &T::AccountId) -> bool {
@@ -309,11 +299,12 @@ impl<T: Config> ReputationInterface<T::AccountId> for Pallet<T> {
     }
 
     fn increase_creating(who: &T::AccountId, points: ReputationPoint) {
+        let updated = <frame_system::Pallet<T>>::block_number().saturated_into();
+
         AccountReputation::<T>::mutate(who, |record| {
             record
-                .get_or_insert_with(ReputationRecord::with_now::<T>)
-                .reputation
-                .increase(points)
+                .get_or_insert_with(|| ReputationRecord::with_blocknumber(updated))
+                .increase_at(updated, points)
         });
     }
 
@@ -329,13 +320,5 @@ impl<T: Config> ReputationInterface<T::AccountId> for Pallet<T> {
 
     fn slash(who: &T::AccountId, points: ReputationPoint) -> DispatchResult {
         Self::do_slash(who, points)
-    }
-
-    fn update_points_for_time() {
-        let now = <frame_system::Pallet<T>>::block_number().saturated_into();
-        AccountReputation::<T>::translate(|_: T::AccountId, mut old: ReputationRecord| {
-            old.update_with_block_number(now);
-            Some(old)
-        });
     }
 }

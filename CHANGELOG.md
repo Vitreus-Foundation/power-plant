@@ -11,15 +11,18 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 
 - Add the `development`, `local_testnet` and `devnet` genesis presets to the `GenesisBuilder` runtime API
 - Add the `RewardFailed` event to `pallet-energy-generation`
+- Add the `reputation` view function to `pallet-reputation`
 
 ### Changed
 
 - Report the reward destination in the `Rewarded` event of `pallet-energy-generation`
 - Move the metadata types of `pallet-reputation` to new paths without changing their encoding
+- Stop updating the `AccountReputation` storage of `pallet-reputation` every session
 
 ### Removed
 
 - Remove unused errors and storage items from `pallet-energy-generation`
+- Remove the `update_points` call and the `ReputationUpdated` event from `pallet-reputation`
 
 ### Fixed
 

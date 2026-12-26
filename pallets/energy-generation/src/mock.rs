@@ -829,6 +829,10 @@ pub(crate) fn reputation_per_era() -> u64 {
     reputation_per_sessions(SessionsPerEra::get() as u64)
 }
 
+pub(crate) fn reputation_of(who: &AccountId) -> u64 {
+    *<ReputationPallet as ReputationInterface<AccountId>>::reputation(who).points()
+}
+
 /// Add the reputation points to each validator, creating its record if it has none.
 pub(crate) fn reward_by_ids(
     validators_points: impl IntoIterator<Item = (AccountId, ReputationPoint)>,
@@ -952,14 +956,7 @@ pub(crate) fn controller_stash_reputation_tier(controller: &AccountId) -> Option
         .expect("Expected to get a controller's ledger")
         .stash;
 
-    account_reputation_tier(&stash)
-}
-
-pub(crate) fn account_reputation_tier(account: &AccountId) -> Option<ReputationTier> {
-    pallet_reputation::AccountReputation::<Test>::get(account)
-        .expect("Expected to get account's reputation record")
-        .reputation
-        .tier()
+    <ReputationPallet as ReputationInterface<AccountId>>::reputation(&stash).tier()
 }
 
 pub(crate) fn calculate_reward(

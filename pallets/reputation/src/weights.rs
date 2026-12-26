@@ -38,7 +38,6 @@ pub trait WeightInfo {
     fn force_set_points() -> Weight;
     fn increase_points() -> Weight;
     fn slash() -> Weight;
-    fn update_points() -> Weight;
     fn force_reset_points() -> Weight;
 }
 
@@ -54,10 +53,6 @@ impl WeightInfo for () {
 
     fn slash() -> Weight {
         RuntimeDbWeight::default().writes(1)
-    }
-
-    fn update_points() -> Weight {
-        RuntimeDbWeight::default().reads_writes(1, 1)
     }
 
     fn force_reset_points() -> Weight {
