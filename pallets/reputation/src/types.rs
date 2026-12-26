@@ -1,4 +1,4 @@
-use core::ops::{Add, Deref, DerefMut};
+use core::ops::{Add, Deref, DerefMut, Range};
 
 use libm::{ceil, pow};
 use parity_scale_codec::{Decode, DecodeWithMemTracking, Encode, MaxEncodedLen};
@@ -144,7 +144,7 @@ impl Reputation {
 
     /// Update reputation with given points.
     pub fn update(&mut self, new_points: ReputationPoint) {
-        self.tier = ReputationTier::with_rank_relative_to(&self.tier, new_points);
+        self.tier = ReputationTier::with_rank_relative_to(self.tier, new_points);
         self.points = new_points;
     }
 
@@ -183,7 +183,7 @@ impl From<u64> for Reputation {
 /// Each variant holds the account's rank relative to the tier. Vanguard and Trailblazer have
 /// [`RANKS_PER_TIER`] ranks each, and Ultramodern has all the ranks above them. The zero rank
 /// means that the points fell below the tier's first rank, but [`Reputation::update`] keeps the
-/// account in the tier until they fall further.
+/// account in the tier while they stay above the minimum of the middle rank of the tier below.
 #[derive(
     Clone,
     Copy,
@@ -251,51 +251,17 @@ impl ReputationTier {
         }
     }
 
-    /// Init tier with rank relative to the given tier.
+    /// The tier of an account in the tier `previous` whose points change to `new_points`.
     ///
-    /// If tier fell lower than **Vanguard 1**, it'll return `None`.
-    fn with_rank_relative_to(
-        relative_to: &Option<Self>,
-        new_points: ReputationPoint,
-    ) -> Option<Self> {
-        let new_rank = new_points.rank();
-
-        if new_rank == 0 {
-            return None;
-        }
-
-        let relative_to = match relative_to {
-            Some(r) => {
-                if new_rank == r.rank() {
-                    return *relative_to;
-                }
-                r
-            },
-            None => return Self::try_from_rank(new_rank),
-        };
-
-        let lower_index = relative_to.tier_index().saturating_sub(1);
-        let middle_rank = ceil(RANKS_PER_TIER as f64 / 2.0) as u8;
-        let zero_threshold = ReputationPoint::from_rank(lower_index + middle_rank);
-
-        if relative_to.relative_rank() == 0 && new_points <= zero_threshold {
-            if lower_index == 0 && lower_index == relative_to.tier_index() {
-                return None;
-            }
-
-            return Self::try_from_rank(lower_index + middle_rank);
-        }
-
-        if new_rank < relative_to.rank() {
-            let first_rank_points =
-                ReputationPoint::from_rank(relative_to.tier_index() * RANKS_PER_TIER + 1);
-
-            if new_points < first_rank_points && new_points > zero_threshold {
-                return Some(relative_to.with_zero_rank());
+    /// The account may keep `previous` at the zero rank, as [`ReputationTier`] describes.
+    fn with_rank_relative_to(previous: Option<Self>, new_points: ReputationPoint) -> Option<Self> {
+        if let Some(tier) = previous {
+            if tier.zero_rank_range().is_some_and(|range| range.contains(&new_points)) {
+                return Some(tier.with_zero_rank());
             }
         }
 
-        Self::try_from_rank(new_rank)
+        Self::try_from_rank(new_points.rank())
     }
 
     /// The same tier with zero rank.
@@ -305,6 +271,21 @@ impl ReputationTier {
             Self::Trailblazer(_) => Self::Trailblazer(0),
             Self::Ultramodern(_) => Self::Ultramodern(0),
         }
+    }
+
+    /// The points at which an account at the zero rank of this tier stays in the tier.
+    ///
+    /// The range starts one point above the minimum of the middle rank of the tier below and ends
+    /// before the tier's first rank. `None` for Vanguard, which has no zero rank.
+    fn zero_rank_range(&self) -> Option<Range<ReputationPoint>> {
+        let middle = RANKS_PER_TIER.div_ceil(2);
+        let (middle_below, first_rank) = match self {
+            Self::Vanguard(_) => return None,
+            Self::Trailblazer(_) => (Self::Vanguard(middle), Self::Trailblazer(1)),
+            Self::Ultramodern(_) => (Self::Trailblazer(middle), Self::Ultramodern(1)),
+        };
+        let start = ReputationPoint::new(ReputationPoint::from(middle_below).saturating_add(1));
+        Some(start..first_rank.into())
     }
 }
 

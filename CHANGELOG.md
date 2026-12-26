@@ -21,6 +21,10 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 
 - Remove unused errors and storage items from `pallet-energy-generation`
 
+### Fixed
+
+- Fix `pallet-reputation` setting an incorrect reputation tier after a slash
+
 ## [217] - 2026-12-22
 
 ### Added

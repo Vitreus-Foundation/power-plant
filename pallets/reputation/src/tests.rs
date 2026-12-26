@@ -159,6 +159,15 @@ fn tier_matches_rank_of_points(
 #[case(Vanguard(2), tier(Ultramodern(2)), Ultramodern(2))]
 #[case(Ultramodern(2), tier(Ultramodern(1)), Ultramodern(1))]
 #[case(Ultramodern(1), tier(Trailblazer(3)), Ultramodern(0))]
+#[case(Vanguard(2), tier(Vanguard(1)), Vanguard(1))]
+#[case(Trailblazer(0), tier(Vanguard(2)), Vanguard(2))]
+#[case(Trailblazer(0), tier(Vanguard(1)), Vanguard(1))]
+#[case(Ultramodern(0), above(tier(Trailblazer(2))), Ultramodern(0))]
+#[case(Ultramodern(0), tier(Trailblazer(2)), Trailblazer(2))]
+#[case(Ultramodern(0), tier(Trailblazer(1)), Trailblazer(1))]
+#[case(Ultramodern(1), tier(Trailblazer(1)), Trailblazer(1))]
+#[case(Ultramodern(4), tier(Trailblazer(3)), Ultramodern(0))]
+#[case(Ultramodern(0), tier(Vanguard(3)), Vanguard(3))]
 fn falling_points_keep_tier_at_zero_rank(
     #[case] previous: ReputationTier,
     #[case] points: ReputationPoint,
