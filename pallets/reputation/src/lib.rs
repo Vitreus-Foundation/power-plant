@@ -213,10 +213,7 @@ impl<T: Config> Pallet<T> {
         AccountReputation::<T>::try_mutate_exists(account, |value| {
             value
                 .as_mut()
-                .map(|old| {
-                    old.update_with_block_number(updated);
-                    old.reputation.decrease(points);
-                })
+                .map(|old| old.decrease_at(updated, points))
                 .ok_or(Error::<T>::AccountNotFound)
         })?;
 
@@ -227,12 +224,12 @@ impl<T: Config> Pallet<T> {
 
     /// Actually increase points.
     fn do_increase_points(account: &T::AccountId, points: ReputationPoint) -> DispatchResult {
+        let updated = <frame_system::Pallet<T>>::block_number().saturated_into();
+
         <AccountReputation<T>>::try_mutate_exists(account, |value| {
             value
                 .as_mut()
-                .map(|old| {
-                    old.reputation.increase(points);
-                })
+                .map(|old| old.increase_at(updated, points))
                 .ok_or(Error::<T>::AccountNotFound)
         })?;
 
@@ -302,11 +299,12 @@ impl<T: Config> ReputationInterface<T::AccountId> for Pallet<T> {
     }
 
     fn increase_creating(who: &T::AccountId, points: ReputationPoint) {
+        let updated = <frame_system::Pallet<T>>::block_number().saturated_into();
+
         AccountReputation::<T>::mutate(who, |record| {
             record
-                .get_or_insert_with(ReputationRecord::with_now::<T>)
-                .reputation
-                .increase(points)
+                .get_or_insert_with(|| ReputationRecord::with_blocknumber(updated))
+                .increase_at(updated, points)
         });
     }
 

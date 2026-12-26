@@ -44,14 +44,10 @@ fn increase_points_adds_to_existing_record() {
 
         assert_ok!(ReputationPallet::increase_points(RuntimeOrigin::root(), account, points));
 
-        assert_eq!(
-            AccountReputation::<Test>::get(account),
-            Some(ReputationRecord { reputation: points.into(), updated: created })
-        );
         let new_points = *points + (block_number - created) * *REPUTATION_POINTS_PER_BLOCK;
         assert_eq!(
-            <ReputationPallet as ReputationInterface<u64>>::reputation(&account),
-            new_points.into()
+            AccountReputation::<Test>::get(account),
+            Some(ReputationRecord { reputation: new_points.into(), updated: block_number })
         );
     });
 }
@@ -79,6 +75,28 @@ fn increase_creating_creates_record_at_current_block() {
         assert_eq!(
             <ReputationPallet as ReputationInterface<u64>>::reputation(&account),
             new_points.into()
+        );
+    });
+}
+
+#[test]
+fn increase_creating_adds_to_existing_record() {
+    new_test_ext().execute_with(|| {
+        let created = 1;
+        System::set_block_number(created);
+        let points = 42.into();
+        let account = user();
+        assert!(ReputationPallet::create_record(&account));
+
+        let block_number = 27;
+        System::set_block_number(block_number);
+
+        ReputationPallet::increase_creating(&account, points);
+
+        let new_points = *points + (block_number - created) * *REPUTATION_POINTS_PER_BLOCK;
+        assert_eq!(
+            AccountReputation::<Test>::get(account),
+            Some(ReputationRecord { reputation: new_points.into(), updated: block_number })
         );
     });
 }

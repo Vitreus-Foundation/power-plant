@@ -89,6 +89,18 @@ impl ReputationRecord {
         self.reputation
     }
 
+    /// Add `points` to the reputation at `block_number`, with the points for time up to it.
+    pub fn increase_at(&mut self, block_number: u64, points: ReputationPoint) {
+        self.update_with_block_number(block_number);
+        self.reputation.increase(points);
+    }
+
+    /// Take `points` from the reputation at `block_number`, with the points for time up to it.
+    pub fn decrease_at(&mut self, block_number: u64, points: ReputationPoint) {
+        self.update_with_block_number(block_number);
+        self.reputation.decrease(points);
+    }
+
     /// Calculate reputation points for the range between `start` and `end` blocks.
     fn calculate(start: u64, end: u64) -> u64 {
         if end <= start {
