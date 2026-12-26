@@ -24,6 +24,7 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 ### Fixed
 
 - Fix `pallet-reputation` setting an incorrect reputation tier after a slash
+- Fix `pallet-reputation` calculating incorrect points for a new account
 
 ## [217] - 2026-12-22
 

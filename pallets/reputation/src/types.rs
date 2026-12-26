@@ -94,12 +94,6 @@ impl ReputationRecord {
     }
 }
 
-impl From<ReputationPoint> for ReputationRecord {
-    fn from(points: ReputationPoint) -> Self {
-        Self { reputation: points.into(), updated: 0 }
-    }
-}
-
 /// The reputation points of an account and its tier.
 ///
 /// Reputations compare by tier first, then by the rank within the tier, and by points only when

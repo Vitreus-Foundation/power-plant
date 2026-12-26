@@ -57,6 +57,34 @@ fn increase_points_adds_to_existing_record() {
 }
 
 #[test]
+fn increase_creating_creates_record_at_current_block() {
+    new_test_ext().execute_with(|| {
+        let created = 10;
+        System::set_block_number(created);
+        let points = 42.into();
+        let account = user();
+        assert_eq!(AccountReputation::<Test>::get(account), None);
+
+        ReputationPallet::increase_creating(&account, points);
+
+        assert_eq!(
+            AccountReputation::<Test>::get(account),
+            Some(ReputationRecord { reputation: points.into(), updated: created })
+        );
+
+        let block_number = 27;
+        System::set_block_number(block_number);
+        ReputationPallet::update_points_for_time();
+
+        let new_points = *points + (block_number - created) * *REPUTATION_POINTS_PER_BLOCK;
+        assert_eq!(
+            AccountReputation::<Test>::get(account),
+            Some(ReputationRecord { reputation: new_points.into(), updated: block_number })
+        );
+    });
+}
+
+#[test]
 fn slash_takes_points_from_existing_record() {
     new_test_ext().execute_with(|| {
         System::set_block_number(1);

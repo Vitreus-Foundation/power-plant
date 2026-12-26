@@ -16,6 +16,7 @@ use alloc::{vec, vec::Vec};
 use frame_support::build_struct_json_patch;
 use hex_literal::hex;
 use pallet_grandpa::AuthorityId as GrandpaId;
+use pallet_reputation::ReputationRecord;
 use polkadot_primitives::{AssignmentId, ValidatorId};
 use sp_authority_discovery::AuthorityId as AuthorityDiscoveryId;
 use sp_consensus_babe::AuthorityId as BabeId;
@@ -156,7 +157,13 @@ fn dev_chain_genesis(
         reputation: ReputationConfig {
             accounts: validators
                 .iter()
-                .map(|(stash, _)| (*stash, COLLABORATIVE_VALIDATOR_REPUTATION_THRESHOLD.into()))
+                .map(|(stash, _)| {
+                    let record = ReputationRecord {
+                        reputation: COLLABORATIVE_VALIDATOR_REPUTATION_THRESHOLD.into(),
+                        updated: 0,
+                    };
+                    (*stash, record)
+                })
                 .collect::<Vec<_>>(),
         },
         nac_managing: NacManagingConfig {
