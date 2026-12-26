@@ -471,9 +471,6 @@ impl<T: Config> Pallet<T> {
 
     /// Plan a new session potentially trigger a new era.
     fn new_session(session_index: SessionIndex) -> Option<Vec<T::AccountId>> {
-        // In any case we update reputation per each session.
-        T::ReputationInterface::update_points_for_time();
-
         if let Some(current_era) = Self::current_era() {
             // Initial era has been set.
             let current_era_start_session_index = Self::eras_start_session_index(current_era)

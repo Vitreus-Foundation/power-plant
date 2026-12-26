@@ -11,7 +11,6 @@ fn force_set_points_sets_record() {
     new_test_ext().execute_with(|| {
         let block_number = 27;
         System::set_block_number(block_number);
-        ReputationPallet::update_points_for_time();
         let points = 42.into();
         let account = user();
         assert_ok!(ReputationPallet::force_set_points(RuntimeOrigin::root(), account, points));
@@ -26,33 +25,29 @@ fn force_set_points_sets_record() {
 #[test]
 fn increase_points_adds_to_existing_record() {
     new_test_ext().execute_with(|| {
-        System::set_block_number(1);
-        ReputationPallet::update_points_for_time();
+        let created = 1;
+        System::set_block_number(created);
         let points = 42.into();
         let account = user();
 
-        // until account is updated it's not in the store
         assert_noop!(
             ReputationPallet::increase_points(RuntimeOrigin::root(), account, points),
             Error::<Test>::AccountNotFound
         );
 
-        // update the account points to insert it into the store
-        assert_ok!(ReputationPallet::update_points(RuntimeOrigin::signed(account), account));
+        assert!(ReputationPallet::create_record(&account));
 
-        // wait for some blocks to get points
         let block_number = 27;
         System::set_block_number(block_number);
 
-        ReputationPallet::update_points_for_time();
-
         assert_ok!(ReputationPallet::increase_points(RuntimeOrigin::root(), account, points));
 
-        let new_points = *points + (block_number - 1) * *REPUTATION_POINTS_PER_BLOCK;
         assert_eq!(
             AccountReputation::<Test>::get(account),
-            Some(ReputationRecord { reputation: new_points.into(), updated: block_number })
+            Some(ReputationRecord { reputation: points.into(), updated: created })
         );
+        let new_points = *points + (block_number - created) * *REPUTATION_POINTS_PER_BLOCK;
+        assert_eq!(ReputationPallet::reputation(&account), new_points.into());
     });
 }
 
@@ -74,42 +69,33 @@ fn increase_creating_creates_record_at_current_block() {
 
         let block_number = 27;
         System::set_block_number(block_number);
-        ReputationPallet::update_points_for_time();
 
         let new_points = *points + (block_number - created) * *REPUTATION_POINTS_PER_BLOCK;
-        assert_eq!(
-            AccountReputation::<Test>::get(account),
-            Some(ReputationRecord { reputation: new_points.into(), updated: block_number })
-        );
+        assert_eq!(ReputationPallet::reputation(&account), new_points.into());
     });
 }
 
 #[test]
 fn slash_takes_points_from_existing_record() {
     new_test_ext().execute_with(|| {
-        System::set_block_number(1);
-        ReputationPallet::update_points_for_time();
+        let created = 1;
+        System::set_block_number(created);
         let points = 42.into();
         let account = user();
 
-        // until account is updated it's not in the store
         assert_noop!(
             ReputationPallet::slash(RuntimeOrigin::root(), account, points),
             Error::<Test>::AccountNotFound
         );
 
-        // update the account points to insert it into the store
-        assert_ok!(ReputationPallet::update_points(RuntimeOrigin::signed(account), account));
+        assert!(ReputationPallet::create_record(&account));
 
-        // wait for some blocks to get points
         let block_number = 27;
         System::set_block_number(block_number);
 
-        ReputationPallet::update_points_for_time();
-
         assert_ok!(ReputationPallet::slash(RuntimeOrigin::root(), account, points));
 
-        let new_points = (block_number - 1) * *REPUTATION_POINTS_PER_BLOCK - *points;
+        let new_points = (block_number - created) * *REPUTATION_POINTS_PER_BLOCK - *points;
         assert_eq!(
             AccountReputation::<Test>::get(account),
             Some(ReputationRecord { reputation: new_points.into(), updated: block_number })
@@ -149,10 +135,61 @@ fn slash_keeps_points_for_time_since_last_update() {
 }
 
 #[test]
+fn reputation_adds_points_for_time_since_last_update() {
+    new_test_ext().execute_with(|| {
+        let updated = 10;
+        System::set_block_number(updated);
+        let account = user();
+        // Short of Vanguard 2 by less than the points for time below, so the tier changes too.
+        let points = *ReputationPoint::from(Vanguard(2)) - 100;
+        assert_ok!(ReputationPallet::force_set_points(
+            RuntimeOrigin::root(),
+            account,
+            points.into()
+        ));
+        let record = AccountReputation::<Test>::get(account);
+
+        let block_number = 50;
+        System::set_block_number(block_number);
+
+        let reputation = ReputationPallet::reputation(&account);
+        let new_points = points + (block_number - updated) * *REPUTATION_POINTS_PER_BLOCK;
+        assert_eq!(reputation.points(), new_points.into());
+        assert_eq!(reputation.tier(), Some(Vanguard(2)));
+        assert_eq!(AccountReputation::<Test>::get(account), record);
+    });
+}
+
+#[test]
+fn points_for_time_keep_tier_at_zero_rank() {
+    new_test_ext().execute_with(|| {
+        let updated = 10;
+        System::set_block_number(updated);
+        let account = user();
+        assert_ok!(ReputationPallet::force_set_points(
+            RuntimeOrigin::root(),
+            account,
+            Trailblazer(1).into()
+        ));
+        let slashed = 1_000_000;
+        assert_ok!(ReputationPallet::slash(RuntimeOrigin::root(), account, slashed.into()));
+
+        let block_number = 50;
+        System::set_block_number(block_number);
+
+        let reputation = ReputationPallet::reputation(&account);
+        let new_points = *ReputationPoint::from(Trailblazer(1)) - slashed
+            + (block_number - updated) * *REPUTATION_POINTS_PER_BLOCK;
+        assert_eq!(reputation.points(), new_points.into());
+        // The points alone would give Vanguard 3.
+        assert_eq!(reputation.tier(), Some(Trailblazer(0)));
+    });
+}
+
+#[test]
 fn update_points_adds_points_for_time() {
     new_test_ext().execute_with(|| {
         System::set_block_number(1);
-        ReputationPallet::update_points_for_time();
         let account = user();
 
         assert_eq!(AccountReputation::<Test>::get(account), None);

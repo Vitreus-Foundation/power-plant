@@ -2605,8 +2605,6 @@ fn slashing_performed_according_exposure() {
     // ratio to some validator reputation threshold.
     ExtBuilder::default().build_and_execute(|| {
         assert_eq!(PowerPlant::eras_stakers(active_era(), 11).own, 1000);
-        // Add the points for time up to this block, so the slash takes from the points read here.
-        ReputationPallet::update_points_for_time();
         let init_reputation_11 = *ReputationPallet::reputation(&11).points();
 
         // Handle an offence with a historical exposure.
@@ -2750,10 +2748,10 @@ fn reporters_receive_their_slice() {
         );
         let offender_after = *ReputationPallet::reputation(&11).points();
 
-        // F1 * slash * reward_proportion / num_of_reporters * energy_per_reputation
+        // F1 (50%) of the reward proportion (10%) of the slash, split between the reporters.
         let slash = offender_before - offender_after;
-        let reward = slash / 2 / 10; // F! (50%) and reward prop (10%)
-        let reward_each = reward / 2; // split between reporters
+        let reward = Perbill::from_percent(50) * (Perbill::from_percent(10) * slash);
+        let reward_each = Perbill::from_rational(1u64, 2) * reward;
         assert!(!reward_each.is_zero());
         assert_eq!(*ReputationPallet::reputation(&1).points(), initial_reputation_1 + reward_each);
         assert_eq!(*ReputationPallet::reputation(&2).points(), initial_reputation_2 + reward_each);
@@ -2812,14 +2810,10 @@ fn subsequent_reports_in_same_span_pay_out_less() {
         );
         let after_offence = *ReputationPallet::reputation(&11).points();
 
-        // F1 * slash * reward_proportion * energy_per_reputation
+        // F1 (50%) of the reward proportion (10%) of the slash.
         let slash = before_offence - after_offence;
-        let reward = slash / 2 / 10; // F1 (50%) and reward prop (10%)
-        assert_eq_error_rate!(
-            *ReputationPallet::reputation(&1).points(),
-            initial_reputation_1 + reward,
-            2
-        );
+        let reward = Perbill::from_percent(50) * (Perbill::from_percent(10) * slash);
+        assert_eq!(*ReputationPallet::reputation(&1).points(), initial_reputation_1 + reward);
         // F1 * (reward_proportion * slash - 0)
         // 50% * (10% * initial_balance * 20%)
         let stake_reward = (initial_balance / 5) / 20;
@@ -2834,16 +2828,15 @@ fn subsequent_reports_in_same_span_pay_out_less() {
             &[Perbill::from_percent(50)],
         );
         let after_offence = *ReputationPallet::reputation(&11).points();
-        //
         let prior_payout = reward;
-        // F1 * slash * reward_proportion * energy_per_reputation
-        let slash = before_offence - after_offence;
-        let reward = slash / 2 / 10; // F1 (50%) and reward prop (10%)
+        // The reward is on the span's whole slash, minus what the span has already paid out.
+        let span_slash = slash + before_offence - after_offence;
+        let reward =
+            Perbill::from_percent(50) * (Perbill::from_percent(10) * span_slash - prior_payout);
 
-        assert_eq_error_rate!(
+        assert_eq!(
             *ReputationPallet::reputation(&1).points(),
-            initial_reputation_1 + reward + prior_payout + prior_payout / 2,
-            2
+            initial_reputation_1 + prior_payout + reward
         );
 
         on_offence_now(
@@ -2889,8 +2882,6 @@ fn invulnerables_are_not_slashed() {
         assert_eq!(stakeable_balance(&11), 1000);
         assert_eq!(stakeable_balance(&21), 2000);
 
-        // Add the points for time up to this block, so the slash takes from the points read here.
-        ReputationPallet::update_points_for_time();
         let initial_reputation_11 = *ReputationPallet::reputation(&11).points();
         let exposure_21 = PowerPlant::eras_stakers(active_era(), 21);
         let initial_reputation_21 = *ReputationPallet::reputation(&21).points();
@@ -3059,9 +3050,6 @@ fn garbage_collection_after_slashing() {
         .balance_factor(2)
         .build_and_execute(|| {
             assert_eq!(stakeable_balance(&11), 2000);
-            // Add the points for time up to this block, so the slash takes from the points read
-            // here.
-            ReputationPallet::update_points_for_time();
             let initial_reputation_11 = *ReputationPallet::reputation(&11).points();
 
             on_offence_now(

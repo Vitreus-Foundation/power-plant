@@ -4,11 +4,10 @@
 //! holds the points and a [`ReputationTier`], which [`Reputation::update`] recalculates when the
 //! points change.
 //!
-//! The points for time are [`REPUTATION_POINTS_PER_BLOCK`] for every block since the record's
-//! `updated` block. [`ReputationInterface::update_points_for_time`] adds them to every record, and
-//! the pallet that reads reputation decides when to call it. Other pallets read and change
-//! reputation through [`ReputationInterface`], which [`Pallet`] implements. Root can change the
-//! points through the pallet's calls.
+//! The points for time are [`REPUTATION_POINTS_PER_BLOCK`] for every block. A record includes them
+//! only up to its `updated` block, and [`ReputationInterface::reputation`] adds the rest up to the
+//! current block. Other pallets read and change reputation through [`ReputationInterface`], which
+//! [`Pallet`] implements. Root can change the points through the pallet's calls.
 //!
 //! Points can't be transferred, sold or bought. Don't add a way to move them between accounts.
 //! Every account earns points for time, so moving them would let one holder collect the points of
@@ -61,7 +60,9 @@ pub mod pallet {
         type WeightInfo: WeightInfo;
     }
 
-    /// Reputation per account storage.
+    /// The reputation record of each account.
+    ///
+    /// A record includes the points for time only up to its `updated` block.
     #[pallet::storage]
     pub type AccountReputation<T: Config> =
         StorageMap<_, Twox64Concat, T::AccountId, ReputationRecord>;
@@ -261,7 +262,7 @@ impl<T: Config> OnKilledAccount<T::AccountId> for Pallet<T> {
 
 /// Reputation of accounts, as other pallets read and change it.
 pub trait ReputationInterface<AccountId> {
-    /// The reputation of `who`.
+    /// The reputation of `who` at the current block, with the points for time up to it.
     ///
     /// An account without a record has the default reputation, with no points and no tier.
     fn reputation(who: &AccountId) -> Reputation;
@@ -287,15 +288,13 @@ pub trait ReputationInterface<AccountId> {
     ///
     /// The points don't go below zero. Fails if `who` has no record.
     fn slash(who: &AccountId, points: ReputationPoint) -> DispatchResult;
-
-    /// Add the points for time up to the current block to every record.
-    fn update_points_for_time();
 }
 
 impl<T: Config> ReputationInterface<T::AccountId> for Pallet<T> {
     fn reputation(who: &T::AccountId) -> Reputation {
+        let now = <frame_system::Pallet<T>>::block_number().saturated_into();
         AccountReputation::<T>::get(who)
-            .map(|record| record.reputation)
+            .map(|record| record.reputation_at(now))
             .unwrap_or_default()
     }
 
@@ -329,13 +328,5 @@ impl<T: Config> ReputationInterface<T::AccountId> for Pallet<T> {
 
     fn slash(who: &T::AccountId, points: ReputationPoint) -> DispatchResult {
         Self::do_slash(who, points)
-    }
-
-    fn update_points_for_time() {
-        let now = <frame_system::Pallet<T>>::block_number().saturated_into();
-        AccountReputation::<T>::translate(|_: T::AccountId, mut old: ReputationRecord| {
-            old.update_with_block_number(now);
-            Some(old)
-        });
     }
 }

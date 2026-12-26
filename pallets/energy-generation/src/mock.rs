@@ -952,14 +952,7 @@ pub(crate) fn controller_stash_reputation_tier(controller: &AccountId) -> Option
         .expect("Expected to get a controller's ledger")
         .stash;
 
-    account_reputation_tier(&stash)
-}
-
-pub(crate) fn account_reputation_tier(account: &AccountId) -> Option<ReputationTier> {
-    pallet_reputation::AccountReputation::<Test>::get(account)
-        .expect("Expected to get account's reputation record")
-        .reputation
-        .tier()
+    ReputationPallet::reputation(&stash).tier()
 }
 
 pub(crate) fn calculate_reward(
