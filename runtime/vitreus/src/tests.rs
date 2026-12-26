@@ -1475,6 +1475,7 @@ mod governance {
 mod offences {
     use super::*;
     use frame_support::assert_ok;
+    use pallet_reputation::ReputationRecord;
     use parachains_slashing::HandleReports;
     use polkadot_primitives::{slashing::DisputesTimeSlot, DisputeOffenceKind};
     use sp_consensus_beefy::{
@@ -1541,7 +1542,13 @@ mod offences {
                 reputation: ReputationConfig {
                     accounts: validators
                         .clone()
-                        .map(|v| (stash(v), VALIDATOR_REPUTATION_THRESHOLD.into()))
+                        .map(|v| {
+                            let record = ReputationRecord {
+                                reputation: VALIDATOR_REPUTATION_THRESHOLD.into(),
+                                updated: 0,
+                            };
+                            (stash(v), record)
+                        })
                         .collect(),
                 },
                 session: SessionConfig {
