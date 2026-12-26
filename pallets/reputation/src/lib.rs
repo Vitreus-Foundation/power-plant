@@ -5,9 +5,10 @@
 //! points change.
 //!
 //! The points for time are [`REPUTATION_POINTS_PER_BLOCK`] for every block. A record includes them
-//! only up to its `updated` block, and [`ReputationInterface::reputation`] adds the rest up to the
-//! current block. Other pallets read and change reputation through [`ReputationInterface`], which
-//! [`Pallet`] implements. Root can change the points through the pallet's calls.
+//! only up to its `updated` block, and [`ReputationInterface::reputation`] and the
+//! [`Pallet::reputation`] view function return the reputation at the current block. Other pallets
+//! read and change reputation through [`ReputationInterface`], which [`Pallet`] implements. Root
+//! can change the points through the pallet's calls.
 //!
 //! Points can't be transferred, sold or bought. Don't add a way to move them between accounts.
 //! Every account earns points for time, so moving them would let one holder collect the points of
@@ -44,7 +45,9 @@ pub mod weights;
 #[allow(missing_docs)]
 #[frame_support::pallet]
 pub mod pallet {
-    use crate::{weights::WeightInfo, ReputationPoint, ReputationRecord, ReputationTier};
+    use crate::{
+        weights::WeightInfo, Reputation, ReputationPoint, ReputationRecord, ReputationTier,
+    };
     use frame_support::pallet_prelude::*;
     use frame_system::pallet_prelude::*;
     use sp_runtime::SaturatedConversion;
@@ -62,7 +65,8 @@ pub mod pallet {
 
     /// The reputation record of each account.
     ///
-    /// A record includes the points for time only up to its `updated` block.
+    /// A record includes the points for time only up to its `updated` block. The `reputation`
+    /// view function returns the reputation at the current block.
     #[pallet::storage]
     pub type AccountReputation<T: Config> =
         StorageMap<_, Twox64Concat, T::AccountId, ReputationRecord>;
@@ -173,6 +177,17 @@ pub mod pallet {
         }
     }
 
+    #[pallet::view_functions]
+    impl<T: Config> Pallet<T> {
+        /// The reputation of an account at the current block.
+        ///
+        /// Unlike the record in `AccountReputation`, it includes the points for time since the
+        /// record's `updated` block. It is `None` for an account without a record.
+        pub fn reputation(who: T::AccountId) -> Option<Reputation> {
+            Self::current_reputation(&who)
+        }
+    }
+
     #[pallet::genesis_config]
     #[derive(frame_support::DefaultNoBound)]
     pub struct GenesisConfig<T: Config> {
@@ -223,6 +238,11 @@ impl<T: Config> Pallet<T> {
 
         Ok(())
     }
+
+    fn current_reputation(who: &T::AccountId) -> Option<Reputation> {
+        let now = <frame_system::Pallet<T>>::block_number().saturated_into();
+        AccountReputation::<T>::get(who).map(|record| record.reputation_at(now))
+    }
 }
 
 impl<T: Config> OnNewAccount<T::AccountId> for Pallet<T> {
@@ -269,10 +289,7 @@ pub trait ReputationInterface<AccountId> {
 
 impl<T: Config> ReputationInterface<T::AccountId> for Pallet<T> {
     fn reputation(who: &T::AccountId) -> Reputation {
-        let now = <frame_system::Pallet<T>>::block_number().saturated_into();
-        AccountReputation::<T>::get(who)
-            .map(|record| record.reputation_at(now))
-            .unwrap_or_default()
+        Self::current_reputation(who).unwrap_or_default()
     }
 
     fn create_record(who: &T::AccountId) -> bool {

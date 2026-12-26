@@ -1,8 +1,10 @@
 use crate::{
     mock::*, AccountReputation, Error, Event, Reputation, ReputationInterface, ReputationPoint,
-    ReputationRecord, ReputationTier, RANKS_PER_TIER, REPUTATION_POINTS_PER_BLOCK,
+    ReputationRecord, ReputationTier, ReputationViewFunction, RANKS_PER_TIER,
+    REPUTATION_POINTS_PER_BLOCK,
 };
-use frame_support::{assert_noop, assert_ok};
+use frame_support::{assert_noop, assert_ok, view_functions::ViewFunction};
+use parity_scale_codec::{Decode, Encode};
 use rstest::rstest;
 use ReputationTier::*;
 
@@ -192,6 +194,37 @@ fn points_for_time_keep_tier_at_zero_rank() {
     });
 }
 
+#[test]
+fn view_function_returns_reputation_at_current_block() {
+    new_test_ext().execute_with(|| {
+        let updated = 10;
+        System::set_block_number(updated);
+        let account = user();
+        let points = 100;
+        assert_ok!(ReputationPallet::force_set_points(
+            RuntimeOrigin::root(),
+            account,
+            points.into()
+        ));
+
+        let block_number = 50;
+        System::set_block_number(block_number);
+
+        let new_points = points + (block_number - updated) * *REPUTATION_POINTS_PER_BLOCK;
+        assert_eq!(view_reputation(account), Some(new_points.into()));
+    });
+}
+
+#[test]
+fn view_function_returns_none_without_record() {
+    new_test_ext().execute_with(|| {
+        let account = user();
+        assert_eq!(AccountReputation::<Test>::get(account), None);
+
+        assert_eq!(view_reputation(account), None);
+    });
+}
+
 // Points don't come from `tier`: it inverts the mapping under test, so errors would cancel out.
 #[rstest]
 #[case(ReputationPoint::new(0), None)]
@@ -284,6 +317,13 @@ fn from_rank_gives_minimum_points_of_rank() {
 
 fn user() -> u64 {
     frame_benchmarking::account("test", 1, 1)
+}
+
+fn view_reputation(account: u64) -> Option<Reputation> {
+    let query = ReputationViewFunction::<Test>::new(account);
+    let output = Test::execute_view_function(ReputationViewFunction::<Test>::id(), query.encode())
+        .expect("Expected the view function to run");
+    Decode::decode(&mut &output[..]).expect("Expected to decode the reputation")
 }
 
 fn rank(rank: u8) -> ReputationPoint {
