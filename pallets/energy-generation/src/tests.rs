@@ -264,16 +264,16 @@ fn rewards_should_work() {
         Payee::<Test>::insert(31, RewardDestination::Controller);
         Payee::<Test>::insert(101, RewardDestination::Controller);
 
-        let init_rep_11 = ReputationPallet::reputation(&11).points();
-        let init_rep_21 = ReputationPallet::reputation(&21).points();
+        let init_rep_11 = reputation_of(&11);
+        let init_rep_21 = reputation_of(&21);
 
         reward_by_ids(vec![(11, 50.into())]);
         reward_by_ids(vec![(11, 50.into())]);
         // This is the second validator of the current elected set.
         reward_by_ids(vec![(21, 50.into())]);
 
-        assert_eq!(*ReputationPallet::reputation(&11).points() - 100, *init_rep_11);
-        assert_eq!(*ReputationPallet::reputation(&21).points() - 50, *init_rep_21);
+        assert_eq!(reputation_of(&11) - 100, init_rep_11);
+        assert_eq!(reputation_of(&21) - 50, init_rep_21);
 
         ReputationPallet::force_set_points(
             RuntimeOrigin::root(),
@@ -759,14 +759,14 @@ fn cooperators_also_get_slashed_pro_rata() {
 
             // staked values;
             let cooperator_stake = PowerPlant::ledger(100).unwrap().active;
-            let cooperator_reputation = ReputationPallet::reputation(&101).points();
+            let cooperator_reputation = reputation_of(&101);
             let cooperator_balance = stakeable_balance(&101);
             let validator_stake = PowerPlant::ledger(10).unwrap().active;
-            let validator_reputation = ReputationPallet::reputation(&11).points();
+            let validator_reputation = reputation_of(&11);
             let validator_balance = stakeable_balance(&11);
 
-            assert!(*cooperator_reputation > 0);
-            assert!(*validator_reputation > 0);
+            assert!(cooperator_reputation > 0);
+            assert!(validator_reputation > 0);
 
             // 11 goes offline
             on_offence_now(
@@ -794,17 +794,17 @@ fn cooperators_also_get_slashed_pro_rata() {
             assert_eq!(stakeable_balance(&11), validator_balance - validator_stake_slash);
 
             // reputation must have been decreased
-            let slashed_validator_reputation = ReputationPallet::reputation(&11).points();
-            let slashed_cooperator_reputation = ReputationPallet::reputation(&101).points();
-            assert!(*slashed_validator_reputation > 0);
-            assert!(*slashed_cooperator_reputation > 0);
-            assert!(*slashed_validator_reputation < *validator_reputation);
-            assert!(*slashed_cooperator_reputation < *cooperator_reputation);
+            let slashed_validator_reputation = reputation_of(&11);
+            let slashed_cooperator_reputation = reputation_of(&101);
+            assert!(slashed_validator_reputation > 0);
+            assert!(slashed_cooperator_reputation > 0);
+            assert!(slashed_validator_reputation < validator_reputation);
+            assert!(slashed_cooperator_reputation < cooperator_reputation);
 
             let validator_slash_p = Perbill::from_percent(100)
-                - Perbill::from_rational(*slashed_validator_reputation, *validator_reputation);
+                - Perbill::from_rational(slashed_validator_reputation, validator_reputation);
             let cooperator_slash_p = Perbill::from_percent(100)
-                - Perbill::from_rational(*slashed_cooperator_reputation, *cooperator_reputation);
+                - Perbill::from_rational(slashed_cooperator_reputation, cooperator_reputation);
             assert!(validator_slash_p > Perbill::zero());
             assert!(cooperator_slash_p > Perbill::zero());
             // allow error rate of 0.05%
@@ -2429,7 +2429,7 @@ fn reward_validator_slashing_validator_does_not_overflow() {
             },
         );
 
-        let reputation = ReputationPallet::reputation(&11).points();
+        let reputation = reputation_of(&11);
 
         // Check slashing
         on_offence_now(
@@ -2442,7 +2442,7 @@ fn reward_validator_slashing_validator_does_not_overflow() {
 
         let slash = SlashEntityOf::<Test>::max_slash_amount(&reputation.into(), 0).reputation;
 
-        assert_eq!(*ReputationPallet::reputation(&11).points(), *reputation - *slash);
+        assert_eq!(reputation_of(&11), reputation - *slash);
     })
 }
 
@@ -2453,7 +2453,7 @@ fn reward_from_authorship_event_handler_works() {
 
         assert_eq!(<pallet_authorship::Pallet<Test>>::author(), Some(11));
 
-        let init_reputation_11 = ReputationPallet::reputation(&11).points();
+        let init_reputation_11 = reputation_of(&11);
         let validator_count = <Test as crate::Config>::SessionInterface::validators().len();
         let reputation_reward = *PowerPlant::block_authoring_reward() * validator_count as u64;
 
@@ -2463,10 +2463,7 @@ fn reward_from_authorship_event_handler_works() {
         // Not mandatory but must be coherent with rewards
         assert_eq_uvec!(Session::validators(), [11, 21]);
 
-        assert_eq!(
-            *ReputationPallet::reputation(&11).points(),
-            *init_reputation_11 + reputation_reward * 2
-        );
+        assert_eq!(reputation_of(&11), init_reputation_11 + reputation_reward * 2);
     })
 }
 
@@ -2605,7 +2602,7 @@ fn slashing_performed_according_exposure() {
     // ratio to some validator reputation threshold.
     ExtBuilder::default().build_and_execute(|| {
         assert_eq!(PowerPlant::eras_stakers(active_era(), 11).own, 1000);
-        let init_reputation_11 = *ReputationPallet::reputation(&11).points();
+        let init_reputation_11 = reputation_of(&11);
 
         // Handle an offence with a historical exposure.
         on_offence_now(
@@ -2621,7 +2618,7 @@ fn slashing_performed_according_exposure() {
             .deref()
             / 2;
 
-        assert_eq!(*ReputationPallet::reputation(&11).points(), init_reputation_11 - slash);
+        assert_eq!(reputation_of(&11), init_reputation_11 - slash);
 
         // The stash account should be slashed for 250 (50% of 500).
         assert_eq!(stakeable_balance(&11), 1000 - 250);
@@ -2732,10 +2729,10 @@ fn reporters_receive_their_slice() {
         // The reporters' reward is calculated from the total exposure.
         let initial_balance = 1200;
 
-        let initial_reputation_1 = *ReputationPallet::reputation(&1).points();
-        let initial_reputation_2 = *ReputationPallet::reputation(&2).points();
+        let initial_reputation_1 = reputation_of(&1);
+        let initial_reputation_2 = reputation_of(&2);
 
-        let offender_before = *ReputationPallet::reputation(&11).points();
+        let offender_before = reputation_of(&11);
 
         assert_eq!(PowerPlant::eras_stakers(active_era(), 11).total, initial_balance);
 
@@ -2746,15 +2743,15 @@ fn reporters_receive_their_slice() {
             }],
             &[Perbill::from_percent(50)],
         );
-        let offender_after = *ReputationPallet::reputation(&11).points();
+        let offender_after = reputation_of(&11);
 
         // F1 (50%) of the reward proportion (10%) of the slash, split between the reporters.
         let slash = offender_before - offender_after;
         let reward = Perbill::from_percent(50) * (Perbill::from_percent(10) * slash);
         let reward_each = Perbill::from_rational(1u64, 2) * reward;
         assert!(!reward_each.is_zero());
-        assert_eq!(*ReputationPallet::reputation(&1).points(), initial_reputation_1 + reward_each);
-        assert_eq!(*ReputationPallet::reputation(&2).points(), initial_reputation_2 + reward_each);
+        assert_eq!(reputation_of(&1), initial_reputation_1 + reward_each);
+        assert_eq!(reputation_of(&2), initial_reputation_2 + reward_each);
 
         // F1 * (reward_proportion * slash - 0)
         // 50% * (10% * initial_balance / 2)
@@ -2799,8 +2796,8 @@ fn subsequent_reports_in_same_span_pay_out_less() {
         let initial_balance = 1200;
         assert_eq!(PowerPlant::eras_stakers(active_era(), 11).total, initial_balance);
 
-        let before_offence = *ReputationPallet::reputation(&11).points();
-        let initial_reputation_1 = *ReputationPallet::reputation(&1).points();
+        let before_offence = reputation_of(&11);
+        let initial_reputation_1 = reputation_of(&1);
         on_offence_now(
             &[OffenceDetails {
                 offender: (11, PowerPlant::eras_stakers(active_era(), 11)),
@@ -2808,18 +2805,18 @@ fn subsequent_reports_in_same_span_pay_out_less() {
             }],
             &[Perbill::from_percent(20)],
         );
-        let after_offence = *ReputationPallet::reputation(&11).points();
+        let after_offence = reputation_of(&11);
 
         // F1 (50%) of the reward proportion (10%) of the slash.
         let slash = before_offence - after_offence;
         let reward = Perbill::from_percent(50) * (Perbill::from_percent(10) * slash);
-        assert_eq!(*ReputationPallet::reputation(&1).points(), initial_reputation_1 + reward);
+        assert_eq!(reputation_of(&1), initial_reputation_1 + reward);
         // F1 * (reward_proportion * slash - 0)
         // 50% * (10% * initial_balance * 20%)
         let stake_reward = (initial_balance / 5) / 20;
         assert_eq!(Balances::free_balance(1), 10 + stake_reward);
 
-        let before_offence = *ReputationPallet::reputation(&11).points();
+        let before_offence = reputation_of(&11);
         on_offence_now(
             &[OffenceDetails {
                 offender: (11, PowerPlant::eras_stakers(active_era(), 11)),
@@ -2827,17 +2824,14 @@ fn subsequent_reports_in_same_span_pay_out_less() {
             }],
             &[Perbill::from_percent(50)],
         );
-        let after_offence = *ReputationPallet::reputation(&11).points();
+        let after_offence = reputation_of(&11);
         let prior_payout = reward;
         // The reward is on the span's whole slash, minus what the span has already paid out.
         let span_slash = slash + before_offence - after_offence;
         let reward =
             Perbill::from_percent(50) * (Perbill::from_percent(10) * span_slash - prior_payout);
 
-        assert_eq!(
-            *ReputationPallet::reputation(&1).points(),
-            initial_reputation_1 + prior_payout + reward
-        );
+        assert_eq!(reputation_of(&1), initial_reputation_1 + prior_payout + reward);
 
         on_offence_now(
             &[OffenceDetails {
@@ -2882,9 +2876,9 @@ fn invulnerables_are_not_slashed() {
         assert_eq!(stakeable_balance(&11), 1000);
         assert_eq!(stakeable_balance(&21), 2000);
 
-        let initial_reputation_11 = *ReputationPallet::reputation(&11).points();
+        let initial_reputation_11 = reputation_of(&11);
         let exposure_21 = PowerPlant::eras_stakers(active_era(), 21);
-        let initial_reputation_21 = *ReputationPallet::reputation(&21).points();
+        let initial_reputation_21 = reputation_of(&21);
         let initial_balance_21 = PowerPlant::slashable_balance_of(&21);
 
         // make cooperators reputation non-zero value
@@ -2899,7 +2893,7 @@ fn invulnerables_are_not_slashed() {
         let (cooperator_reputations, cooperator_balances): (Vec<_>, Vec<_>) = exposure_21
             .others
             .iter()
-            .map(|o| (*ReputationPallet::reputation(&o.who).points(), stakeable_balance(&o.who)))
+            .map(|o| (reputation_of(&o.who), stakeable_balance(&o.who)))
             .unzip();
 
         on_offence_now(
@@ -2917,7 +2911,7 @@ fn invulnerables_are_not_slashed() {
         );
 
         // The validator 11 hasn't been slashed, but 21 has been.
-        assert_eq!(*ReputationPallet::reputation(&11).points(), initial_reputation_11);
+        assert_eq!(reputation_of(&11), initial_reputation_11);
         assert_eq!(stakeable_balance(&11), 1000);
 
         let slash_21 = SlashEntity::max_slash_amount(&initial_reputation_21.into(), 0)
@@ -2926,11 +2920,7 @@ fn invulnerables_are_not_slashed() {
             * 2
             / 10;
         let affter_slash_reputation_21 = initial_reputation_21 - slash_21;
-        assert_eq_error_rate!(
-            *ReputationPallet::reputation(&21).points(),
-            affter_slash_reputation_21,
-            1
-        );
+        assert_eq_error_rate!(reputation_of(&21), affter_slash_reputation_21, 1);
         // 2000 - (0.2 * initial_balance)
         assert_eq!(stakeable_balance(&21), 2000 - (2 * initial_balance_21 / 10));
 
@@ -2943,10 +2933,7 @@ fn invulnerables_are_not_slashed() {
             .zip(exposure_21.others)
             .map(|((a, b), c)| (a, b, c))
         {
-            assert_eq!(
-                *ReputationPallet::reputation(&other.who).points(),
-                slash_prop * initial_reputation
-            );
+            assert_eq!(reputation_of(&other.who), slash_prop * initial_reputation);
             assert_eq!(stakeable_balance(&other.who), initial_balance - (2 * other.value / 10));
         }
     });
@@ -2957,8 +2944,8 @@ fn dont_slash_if_fraction_is_zero() {
     // Don't slash if the fraction is zero.
     ExtBuilder::default().build_and_execute(|| {
         assert_eq!(stakeable_balance(&11), 1000);
-        let initial_reptutation_11 = ReputationPallet::reputation(&11).points();
-        let initial_reptutation_21 = ReputationPallet::reputation(&21).points();
+        let initial_reptutation_11 = reputation_of(&11);
+        let initial_reptutation_21 = reputation_of(&21);
 
         on_offence_now(
             &[
@@ -2976,8 +2963,8 @@ fn dont_slash_if_fraction_is_zero() {
 
         assert_eq!(stakeable_balance(&11), 1000);
         // The validator hasn't been slashed. The new era is not forced.
-        assert_eq!(ReputationPallet::reputation(&11).points(), initial_reptutation_11);
-        assert_eq!(ReputationPallet::reputation(&21).points(), initial_reptutation_21);
+        assert_eq!(reputation_of(&11), initial_reptutation_11);
+        assert_eq!(reputation_of(&21), initial_reptutation_21);
         assert_eq!(PowerPlant::force_era(), Forcing::NotForcing);
     });
 }
@@ -2988,7 +2975,7 @@ fn only_slash_for_max_in_era() {
     // multiple slashes within one era are only applied if it is more than any previous slash in the
     // same era.
     ExtBuilder::default().build_and_execute(|| {
-        let initial_reputation = *ReputationPallet::reputation(&11).points();
+        let initial_reputation = reputation_of(&11);
         let max_reputation_slash =
             *SlashEntityOf::<Test>::max_slash_amount(&initial_reputation.into(), 0).reputation;
 
@@ -3004,10 +2991,7 @@ fn only_slash_for_max_in_era() {
 
         // The validator has been slashed and has been force-chilled.
         assert_eq!(Balances::free_balance(11), 500);
-        assert_eq!(
-            *ReputationPallet::reputation(&11).points(),
-            initial_reputation - max_reputation_slash * 5 / 10
-        );
+        assert_eq!(reputation_of(&11), initial_reputation - max_reputation_slash * 5 / 10);
         assert_eq!(PowerPlant::force_era(), Forcing::NotForcing);
 
         on_offence_now(
@@ -3020,10 +3004,7 @@ fn only_slash_for_max_in_era() {
 
         // The validator has not been slashed additionally.
         assert_eq!(Balances::free_balance(11), 500);
-        assert_eq!(
-            *ReputationPallet::reputation(&11).points(),
-            initial_reputation - max_reputation_slash * 5 / 10
-        );
+        assert_eq!(reputation_of(&11), initial_reputation - max_reputation_slash * 5 / 10);
 
         on_offence_now(
             &[OffenceDetails {
@@ -3035,10 +3016,7 @@ fn only_slash_for_max_in_era() {
 
         // The validator got slashed 10% more.
         assert_eq!(Balances::free_balance(11), 400);
-        assert_eq!(
-            *ReputationPallet::reputation(&11).points(),
-            initial_reputation - max_reputation_slash * 6 / 10
-        );
+        assert_eq!(reputation_of(&11), initial_reputation - max_reputation_slash * 6 / 10);
     })
 }
 
@@ -3050,7 +3028,7 @@ fn garbage_collection_after_slashing() {
         .balance_factor(2)
         .build_and_execute(|| {
             assert_eq!(stakeable_balance(&11), 2000);
-            let initial_reputation_11 = *ReputationPallet::reputation(&11).points();
+            let initial_reputation_11 = reputation_of(&11);
 
             on_offence_now(
                 &[OffenceDetails {
@@ -3067,11 +3045,7 @@ fn garbage_collection_after_slashing() {
                     / 10;
 
             assert_eq!(stakeable_balance(&11), 2000 - 200);
-            assert_eq_error_rate!(
-                *ReputationPallet::reputation(&11).points(),
-                initial_reputation_11 - slash_11,
-                1
-            );
+            assert_eq_error_rate!(reputation_of(&11), initial_reputation_11 - slash_11, 1);
             assert!(SlashingSpans::<Test>::get(11).is_some());
             assert_eq_error_rate!(
                 *SpanSlash::<Test>::get((11, 0)).amount().reputation,
@@ -3080,7 +3054,8 @@ fn garbage_collection_after_slashing() {
             );
             assert_eq!(SpanSlash::<Test>::get((11, 0)).amount().stake, 200);
 
-            let reputation_11 = ReputationPallet::reputation(&11);
+            let reputation_11 =
+                <ReputationPallet as ReputationInterface<AccountId>>::reputation(&11);
 
             on_offence_now(
                 &[OffenceDetails {
@@ -3097,11 +3072,7 @@ fn garbage_collection_after_slashing() {
 
             assert_eq!(Balances::free_balance(11), 2);
             assert_eq!(Balances::total_balance(&11), 2);
-            assert_eq_error_rate!(
-                *ReputationPallet::reputation(&11).points(),
-                initial_reputation_11 - slash_11,
-                1
-            );
+            assert_eq_error_rate!(reputation_of(&11), initial_reputation_11 - slash_11, 1);
 
             // we need to slash the stake to be able to reap the stash
             let _ = Balances::slash(&11, Balances::total_balance(&11));
@@ -3143,7 +3114,7 @@ fn garbage_collection_on_window_pruning() {
     ExtBuilder::default().build_and_execute(|| {
         mock::start_active_era(1);
 
-        let initial_reputation_11 = *ReputationPallet::reputation(&11).points();
+        let initial_reputation_11 = reputation_of(&11);
         assert!(initial_reputation_11 > 0);
         let initial_reputation_101 = initial_reputation_11;
 
@@ -3180,16 +3151,8 @@ fn garbage_collection_on_window_pruning() {
             .deref()
             / 10;
 
-        assert_eq_error_rate!(
-            *ReputationPallet::reputation(&11).points(),
-            initial_reputation_11 - slash_11,
-            1
-        );
-        assert_eq_error_rate!(
-            *ReputationPallet::reputation(&101).points(),
-            initial_reputation_101 - slash_101,
-            1
-        );
+        assert_eq_error_rate!(reputation_of(&11), initial_reputation_11 - slash_11, 1);
+        assert_eq_error_rate!(reputation_of(&101), initial_reputation_101 - slash_101, 1);
 
         assert_eq!(stakeable_balance(&11), 900);
         assert_eq!(stakeable_balance(&101), 2000 - (cooperated_value / 10));
@@ -3220,7 +3183,7 @@ fn slashes_are_summed_across_spans() {
         assert_eq!(stakeable_balance(&21), 2000);
         assert_eq!(PowerPlant::slashable_balance_of(&21), 1000);
 
-        let initial_reputation_21 = *ReputationPallet::reputation(&21).points();
+        let initial_reputation_21 = reputation_of(&21);
 
         let get_span = |account| SlashingSpans::<Test>::get(account).unwrap();
 
@@ -3232,7 +3195,7 @@ fn slashes_are_summed_across_spans() {
             &[Perbill::from_percent(10)],
         );
 
-        let reputation_after_slash = *ReputationPallet::reputation(&21).points();
+        let reputation_after_slash = reputation_of(&21);
 
         let expected_spans = vec![
             slashing::SlashingSpan { index: 1, start: 4, length: None },
@@ -3261,7 +3224,7 @@ fn slashes_are_summed_across_spans() {
 
         assert_eq!(PowerPlant::slashable_balance_of(&21), 900);
 
-        let before_slash_21 = *ReputationPallet::reputation(&21).points();
+        let before_slash_21 = reputation_of(&21);
 
         on_offence_now(
             &[OffenceDetails {
@@ -3284,7 +3247,7 @@ fn slashes_are_summed_across_spans() {
                 / 10;
         assert_eq!(get_span(21).iter().collect::<Vec<_>>(), expected_spans);
         assert_eq_error_rate!(
-            *ReputationPallet::reputation(&21).points(),
+            reputation_of(&21),
             reputation_after_slash - reputation_slash_21 + reputation_per_era(),
             2
         );
@@ -3300,7 +3263,7 @@ fn deferred_slashes_are_deferred() {
         .build_and_execute(|| {
             mock::start_active_era(1);
 
-            let initial_reputation_11 = *ReputationPallet::reputation(&11).points();
+            let initial_reputation_11 = reputation_of(&11);
             let initial_reputation_101 = initial_reputation_11;
             assert_ok!(ReputationPallet::force_set_points(
                 RuntimeOrigin::root(),
@@ -3339,36 +3302,24 @@ fn deferred_slashes_are_deferred() {
                 vec![&11, &21]
             );
 
-            assert_eq!(*ReputationPallet::reputation(&11).points(), initial_reputation_11);
-            assert_eq!(*ReputationPallet::reputation(&101).points(), initial_reputation_101);
+            assert_eq!(reputation_of(&11), initial_reputation_11);
+            assert_eq!(reputation_of(&101), initial_reputation_101);
 
             assert_eq!(stakeable_balance(&11), 1000);
             assert_eq!(stakeable_balance(&101), 2000);
 
             mock::start_active_era(2);
 
-            assert_eq!(
-                *ReputationPallet::reputation(&11).points(),
-                initial_reputation_11 + reputation_per_era()
-            );
-            assert_eq!(
-                *ReputationPallet::reputation(&101).points(),
-                initial_reputation_101 + reputation_per_era()
-            );
+            assert_eq!(reputation_of(&11), initial_reputation_11 + reputation_per_era());
+            assert_eq!(reputation_of(&101), initial_reputation_101 + reputation_per_era());
 
             assert_eq!(stakeable_balance(&11), 1000);
             assert_eq!(stakeable_balance(&101), 2000);
 
             mock::start_active_era(3);
 
-            assert_eq!(
-                *ReputationPallet::reputation(&11).points(),
-                initial_reputation_11 + reputation_per_era() * 2
-            );
-            assert_eq!(
-                *ReputationPallet::reputation(&101).points(),
-                initial_reputation_101 + reputation_per_era() * 2
-            );
+            assert_eq!(reputation_of(&11), initial_reputation_11 + reputation_per_era() * 2);
+            assert_eq!(reputation_of(&101), initial_reputation_101 + reputation_per_era() * 2);
 
             assert_eq!(stakeable_balance(&11), 1000);
             assert_eq!(stakeable_balance(&101), 2000);
@@ -3380,12 +3331,12 @@ fn deferred_slashes_are_deferred() {
             let rep_rewards = reputation_per_era() * 3;
 
             assert_eq_error_rate!(
-                *ReputationPallet::reputation(&11).points(),
+                reputation_of(&11),
                 (initial_reputation_11 + rep_rewards) - slash_11,
                 1
             );
             assert_eq_error_rate!(
-                *ReputationPallet::reputation(&101).points(),
+                reputation_of(&101),
                 (initial_reputation_101 + rep_rewards) - slash_101,
                 1
             );
@@ -3475,7 +3426,7 @@ fn retroactive_deferred_slashes_one_before() {
         mock::start_active_era(3);
         System::reset_events();
 
-        let reputation_before_slash = *ReputationPallet::reputation(&11).points();
+        let reputation_before_slash = reputation_of(&11);
         on_offence_in_era(
             &[OffenceDetails { offender: (11, exposure_11_at_era_1), reporters: vec![] }],
             &[Perbill::from_percent(10)],
@@ -3485,10 +3436,7 @@ fn retroactive_deferred_slashes_one_before() {
         mock::start_active_era(4);
 
         assert_eq!(PowerPlant::ledger(10).unwrap().total, 1000);
-        assert_eq!(
-            *ReputationPallet::reputation(&11).points(),
-            reputation_before_slash + reputation_per_era()
-        );
+        assert_eq!(reputation_of(&11), reputation_before_slash + reputation_per_era());
         // slash happens after the next line.
 
         mock::start_active_era(5);
@@ -3520,7 +3468,7 @@ fn staker_cannot_bail_deferred_slash() {
     ExtBuilder::default().slash_defer_duration(2).build_and_execute(|| {
         mock::start_active_era(1);
 
-        let initial_reputation_11 = *ReputationPallet::reputation(&11).points();
+        let initial_reputation_11 = reputation_of(&11);
         let initial_reputation_101 = initial_reputation_11;
         assert_ok!(ReputationPallet::force_set_points(
             RuntimeOrigin::root(),
@@ -3559,8 +3507,8 @@ fn staker_cannot_bail_deferred_slash() {
         assert_eq!(active_era(), 1);
 
         // no slash yet.
-        assert_eq!(*ReputationPallet::reputation(&11).points(), initial_reputation_11);
-        assert_eq!(*ReputationPallet::reputation(&101).points(), initial_reputation_101);
+        assert_eq!(reputation_of(&11), initial_reputation_11);
+        assert_eq!(reputation_of(&101), initial_reputation_101);
 
         assert_eq!(stakeable_balance(&11), 1000);
         assert_eq!(stakeable_balance(&101), 2000);
@@ -3578,14 +3526,8 @@ fn staker_cannot_bail_deferred_slash() {
 
         // no slash yet.
         mock::start_active_era(2);
-        assert_eq!(
-            *ReputationPallet::reputation(&11).points(),
-            initial_reputation_11 + reputation_per_era()
-        );
-        assert_eq!(
-            *ReputationPallet::reputation(&101).points(),
-            initial_reputation_101 + reputation_per_era()
-        );
+        assert_eq!(reputation_of(&11), initial_reputation_11 + reputation_per_era());
+        assert_eq!(reputation_of(&101), initial_reputation_101 + reputation_per_era());
 
         assert_eq!(stakeable_balance(&11), 1000);
         assert_eq!(stakeable_balance(&101), 2000);
@@ -3595,14 +3537,8 @@ fn staker_cannot_bail_deferred_slash() {
 
         // no slash yet.
         mock::start_active_era(3);
-        assert_eq!(
-            *ReputationPallet::reputation(&11).points(),
-            initial_reputation_11 + reputation_per_era() * 2
-        );
-        assert_eq!(
-            *ReputationPallet::reputation(&101).points(),
-            initial_reputation_101 + reputation_per_era() * 2
-        );
+        assert_eq!(reputation_of(&11), initial_reputation_11 + reputation_per_era() * 2);
+        assert_eq!(reputation_of(&101), initial_reputation_101 + reputation_per_era() * 2);
 
         assert_eq!(stakeable_balance(&11), 1000);
         assert_eq!(stakeable_balance(&101), 2000);
@@ -3624,12 +3560,12 @@ fn staker_cannot_bail_deferred_slash() {
         mock::start_active_era(4);
 
         assert_eq_error_rate!(
-            *ReputationPallet::reputation(&11).points(),
+            reputation_of(&11),
             initial_reputation_11 + reputation_per_era() * 3 - slash_11,
             1
         );
         assert_eq_error_rate!(
-            *ReputationPallet::reputation(&101).points(),
+            reputation_of(&101),
             initial_reputation_101 + reputation_per_era() * 3 - slash_101,
             1
         );
@@ -3646,7 +3582,7 @@ fn remove_deferred() {
     ExtBuilder::default().slash_defer_duration(2).build_and_execute(|| {
         mock::start_active_era(1);
 
-        let initial_reputation_11 = *ReputationPallet::reputation(&11).points();
+        let initial_reputation_11 = reputation_of(&11);
         let initial_reputation_101 = initial_reputation_11;
         assert_ok!(ReputationPallet::force_set_points(
             RuntimeOrigin::root(),
@@ -3666,8 +3602,8 @@ fn remove_deferred() {
             &[Perbill::from_percent(10)],
         );
 
-        assert_eq!(*ReputationPallet::reputation(&11).points(), initial_reputation_11);
-        assert_eq!(*ReputationPallet::reputation(&101).points(), initial_reputation_101);
+        assert_eq!(reputation_of(&11), initial_reputation_11);
+        assert_eq!(reputation_of(&101), initial_reputation_101);
 
         assert_eq!(stakeable_balance(&11), 1000);
         assert_eq!(stakeable_balance(&101), 2000);
@@ -3691,28 +3627,16 @@ fn remove_deferred() {
         // cancel one of them.
         assert_ok!(PowerPlant::cancel_deferred_slash(RuntimeOrigin::root(), 4, vec![0]));
 
-        assert_eq!(
-            *ReputationPallet::reputation(&11).points(),
-            initial_reputation_11 + reputation_per_era()
-        );
-        assert_eq!(
-            *ReputationPallet::reputation(&101).points(),
-            initial_reputation_101 + reputation_per_era()
-        );
+        assert_eq!(reputation_of(&11), initial_reputation_11 + reputation_per_era());
+        assert_eq!(reputation_of(&101), initial_reputation_101 + reputation_per_era());
 
         assert_eq!(stakeable_balance(&11), 1000);
         assert_eq!(stakeable_balance(&101), 2000);
 
         mock::start_active_era(3);
 
-        assert_eq!(
-            *ReputationPallet::reputation(&11).points(),
-            initial_reputation_11 + reputation_per_era() * 2
-        );
-        assert_eq!(
-            *ReputationPallet::reputation(&101).points(),
-            initial_reputation_101 + reputation_per_era() * 2
-        );
+        assert_eq!(reputation_of(&11), initial_reputation_11 + reputation_per_era() * 2);
+        assert_eq!(reputation_of(&101), initial_reputation_101 + reputation_per_era() * 2);
 
         assert_eq!(stakeable_balance(&11), 1000);
         assert_eq!(stakeable_balance(&101), 2000);
@@ -3757,7 +3681,7 @@ fn remove_multi_deferred() {
     ExtBuilder::default().slash_defer_duration(2).build_and_execute(|| {
         mock::start_active_era(1);
 
-        let initial_reputation_11 = *ReputationPallet::reputation(&11).points();
+        let initial_reputation_11 = reputation_of(&11);
         let initial_reputation_101 = initial_reputation_11;
         assert_ok!(ReputationPallet::force_set_points(
             RuntimeOrigin::root(),
@@ -3838,7 +3762,7 @@ fn slash_kicks_validators_not_cooperators_and_disables_cooperator_for_kicked_val
             mock::start_active_era(1);
             assert_eq_uvec!(Session::validators(), [41, 31, 21, 11]);
 
-            let initial_reputation_11 = *ReputationPallet::reputation(&11).points();
+            let initial_reputation_11 = reputation_of(&11);
             let initial_reputation_101 = initial_reputation_11;
             assert_ok!(ReputationPallet::force_set_points(
                 RuntimeOrigin::root(),
@@ -3894,20 +3818,12 @@ fn slash_kicks_validators_not_cooperators_and_disables_cooperator_for_kicked_val
                 .reputation
                 .deref()
                 / 10;
-            assert_eq_error_rate!(
-                *ReputationPallet::reputation(&11).points(),
-                initial_reputation_11 - slash_11,
-                2
-            );
+            assert_eq_error_rate!(reputation_of(&11), initial_reputation_11 - slash_11, 2);
             let slash_101 = SlashEntity::max_slash_amount(&initial_reputation_101.into(), 0)
                 .reputation
                 .deref()
                 / 10;
-            assert_eq_error_rate!(
-                *ReputationPallet::reputation(&101).points(),
-                initial_reputation_101 - slash_101,
-                2
-            );
+            assert_eq_error_rate!(reputation_of(&101), initial_reputation_101 - slash_101, 2);
 
             // check that validator was disabled.
             assert!(is_disabled(10));

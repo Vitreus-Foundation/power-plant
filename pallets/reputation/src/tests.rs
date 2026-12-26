@@ -47,7 +47,10 @@ fn increase_points_adds_to_existing_record() {
             Some(ReputationRecord { reputation: points.into(), updated: created })
         );
         let new_points = *points + (block_number - created) * *REPUTATION_POINTS_PER_BLOCK;
-        assert_eq!(ReputationPallet::reputation(&account), new_points.into());
+        assert_eq!(
+            <ReputationPallet as ReputationInterface<u64>>::reputation(&account),
+            new_points.into()
+        );
     });
 }
 
@@ -71,7 +74,10 @@ fn increase_creating_creates_record_at_current_block() {
         System::set_block_number(block_number);
 
         let new_points = *points + (block_number - created) * *REPUTATION_POINTS_PER_BLOCK;
-        assert_eq!(ReputationPallet::reputation(&account), new_points.into());
+        assert_eq!(
+            <ReputationPallet as ReputationInterface<u64>>::reputation(&account),
+            new_points.into()
+        );
     });
 }
 
@@ -152,7 +158,7 @@ fn reputation_adds_points_for_time_since_last_update() {
         let block_number = 50;
         System::set_block_number(block_number);
 
-        let reputation = ReputationPallet::reputation(&account);
+        let reputation = <ReputationPallet as ReputationInterface<u64>>::reputation(&account);
         let new_points = points + (block_number - updated) * *REPUTATION_POINTS_PER_BLOCK;
         assert_eq!(reputation.points(), new_points.into());
         assert_eq!(reputation.tier(), Some(Vanguard(2)));
@@ -177,7 +183,7 @@ fn points_for_time_keep_tier_at_zero_rank() {
         let block_number = 50;
         System::set_block_number(block_number);
 
-        let reputation = ReputationPallet::reputation(&account);
+        let reputation = <ReputationPallet as ReputationInterface<u64>>::reputation(&account);
         let new_points = *ReputationPoint::from(Trailblazer(1)) - slashed
             + (block_number - updated) * *REPUTATION_POINTS_PER_BLOCK;
         assert_eq!(reputation.points(), new_points.into());

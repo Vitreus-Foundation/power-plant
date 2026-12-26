@@ -47,7 +47,10 @@ fn basic_minting_should_work() {
         assert_ok!(NacManaging::update_nft_info(&collection_id, &item_id, nac_level, account));
 
         assert_eq!(NacManaging::get_nac_level(&account), Some((nac_level, 123)));
-        assert_eq!(Reputation::reputation(&1).points().0, VANGUARD_1_REPUTATION_POINT);
+        assert_eq!(
+            <Reputation as ReputationInterface<AccountId>>::reputation(&1).points().0,
+            VANGUARD_1_REPUTATION_POINT
+        );
     });
 }
 
@@ -123,7 +126,10 @@ fn update_nac_level_test() {
         assert_ok!(NacManaging::create_collection(&account));
 
         assert_ok!(NacManaging::do_mint(item_id, account));
-        assert_eq!(Reputation::reputation(&account).points().0, VANGUARD_1_REPUTATION_POINT);
+        assert_eq!(
+            <Reputation as ReputationInterface<AccountId>>::reputation(&account).points().0,
+            VANGUARD_1_REPUTATION_POINT
+        );
         assert_ok!(NacManaging::update_nft_info(&collection_id, &item_id, nac_level, account));
 
         assert_eq!(NacManaging::get_nac_level(&account), Some((nac_level, 123)));
@@ -134,7 +140,10 @@ fn update_nac_level_test() {
 
         assert_ok!(NacManaging::update_nft(RuntimeOrigin::root(), None, account));
         assert_eq!(NacManaging::get_nac_level(&account), Some((new_nac_level, 123)));
-        assert_eq!(Reputation::reputation(&account).points().0, VANGUARD_1_REPUTATION_POINT);
+        assert_eq!(
+            <Reputation as ReputationInterface<AccountId>>::reputation(&account).points().0,
+            VANGUARD_1_REPUTATION_POINT
+        );
     });
 }
 
