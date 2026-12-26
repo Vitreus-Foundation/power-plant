@@ -78,8 +78,9 @@ fast-runtime = [
 # Members are the root package and every crate it reaches through path dependencies.
 [workspace]
 resolver = "3"
-# Only copies in vendor/, which [patch] doesn't make dependencies.
-members = ["vendor/*"]
+# The copies in vendor/, which [patch] doesn't make dependencies, and crates that nothing depends
+# on yet.
+members = ["pallets/proxy-limits", "vendor/*"]
 exclude = ["vendor/patches"]
 
 [workspace.package]
