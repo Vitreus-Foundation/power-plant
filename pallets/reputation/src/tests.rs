@@ -186,34 +186,6 @@ fn points_for_time_keep_tier_at_zero_rank() {
     });
 }
 
-#[test]
-fn update_points_adds_points_for_time() {
-    new_test_ext().execute_with(|| {
-        System::set_block_number(1);
-        let account = user();
-
-        assert_eq!(AccountReputation::<Test>::get(account), None);
-
-        // update the account points to insert it into the store
-        assert_ok!(ReputationPallet::update_points(RuntimeOrigin::signed(account), account));
-
-        // wait for some blocks to get points
-        let block_number = 27;
-        System::set_block_number(block_number);
-
-        assert_ok!(ReputationPallet::update_points(RuntimeOrigin::signed(account), account));
-
-        let new_points = (block_number - 1) * *REPUTATION_POINTS_PER_BLOCK;
-        assert_eq!(
-            AccountReputation::<Test>::get(account),
-            Some(ReputationRecord { reputation: new_points.into(), updated: block_number })
-        );
-        System::assert_last_event(
-            Event::ReputationUpdated { account, points: new_points.into() }.into(),
-        );
-    });
-}
-
 // Points don't come from `tier`: it inverts the mapping under test, so errors would cancel out.
 #[rstest]
 #[case(ReputationPoint::new(0), None)]

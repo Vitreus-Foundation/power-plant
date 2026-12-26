@@ -77,8 +77,6 @@ pub mod pallet {
         ReputationIncreased { account: T::AccountId, points: ReputationPoint },
         /// Reputation of an account is slashed by the number of points.
         ReputationSlashed { account: T::AccountId, points: ReputationPoint },
-        /// Reputation of an account is updated.
-        ReputationUpdated { account: T::AccountId, points: ReputationPoint },
         /// Failed to increase the reputation of an account.
         ReputationIncreaseFailed {
             account: T::AccountId,
@@ -151,27 +149,6 @@ pub mod pallet {
         ) -> DispatchResult {
             ensure_root(origin)?;
             Self::do_slash(&account, points)?;
-            Ok(())
-        }
-
-        /// Update points for a single account with reputation points for time being in the network.
-        /// Can be called by any signed origin.
-        ///
-        /// If an account is not exists, it will be created with 0 points.
-        #[pallet::call_index(3)]
-        #[pallet::weight(T::WeightInfo::update_points())]
-        pub fn update_points(origin: OriginFor<T>, account: T::AccountId) -> DispatchResult {
-            let _ = ensure_signed(origin)?;
-            let now = <frame_system::Pallet<T>>::block_number().saturated_into();
-            let mut record = <AccountReputation<T>>::get(&account)
-                .unwrap_or_else(|| ReputationRecord::with_blocknumber(now));
-            record.update_with_block_number(now);
-            let points = record.reputation.points;
-
-            <AccountReputation<T>>::insert(&account, record);
-
-            Self::deposit_event(Event::ReputationUpdated { account, points });
-
             Ok(())
         }
 
