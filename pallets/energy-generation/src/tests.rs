@@ -4889,9 +4889,11 @@ fn cooperator_reward_is_paid_after_kill_stash() {
         assert_ok!(PowerPlant::payout_stakers(RuntimeOrigin::signed(1337), 11, 1));
 
         let validator_reward = Assets::balance(VNRG::get(), 11);
-        let cooperator_reward = Assets::balance(VNRG::get(), 1234);
+        let cooperator_reward =
+            calculate_reward(total_payout_for_era(1), ErasTotalStake::<Test>::get(1), 1_000_000);
         assert!(validator_reward > 0);
         assert!(cooperator_reward > 0);
+        assert_eq!(Assets::balance(VNRG::get(), 1234), cooperator_reward);
         assert_eq!(
             staking_events_since_last_call(),
             vec![
