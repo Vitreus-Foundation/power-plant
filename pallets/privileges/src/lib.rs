@@ -139,7 +139,10 @@ pub mod pallet {
 
     #[pallet::config]
     pub trait Config:
-        frame_system::Config + pallet_energy_generation::Config + pallet_nac_managing::Config
+        frame_system::Config
+        + pallet_energy_generation::Config<
+            StakeBalance: From<<Self as pallet_balances::Config>::Balance>,
+        > + pallet_nac_managing::Config
     {
         /// The currency trait.
         type Currency: Currency<Self::AccountId, Balance: From<u64>>;

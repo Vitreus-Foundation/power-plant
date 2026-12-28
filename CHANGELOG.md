@@ -15,6 +15,7 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 ### Changed
 
 - Report the reward destination in the `Rewarded` event of `pallet-energy-generation`
+- Move the metadata types of `pallet-reputation` to new paths without changing their encoding
 - Make every stash its own controller in `pallet-energy-generation` and reject other controllers in `bond`
 - Rename the `controller` argument of the `chill_other` and `force_chill` calls to `stash` in `pallet-energy-generation`
 - Rename the `controller` field of the `Cooperated` event to `stash` in `pallet-energy-generation`
@@ -26,6 +27,9 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 
 ### Fixed
 
+- Fix `pallet-reputation` setting an incorrect reputation tier after a slash
+- Fix `pallet-reputation` calculating incorrect points for a new account
+- Fix `pallet-reputation` slashing extra points
 - Pay rewards of a cooperator that withdrew its whole stake before the payout in `pallet-energy-generation`
 
 ## [217] - 2026-12-22

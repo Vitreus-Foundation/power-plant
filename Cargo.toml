@@ -126,6 +126,7 @@ paste = "1.0"
 primitive-types = { version = "0.13.1", default-features = false }
 pyroscope = { version = "0.5.3", default-features = false }
 pyroscope_pprofrs = { version = "0.2", default-features = false }
+rstest = { version = "0.29.1", default-features = false }
 rustc-hex = { version = "2.1.0", default-features = false }
 scale-info = { version = "2.3", default-features = false, features = [
     "derive",
