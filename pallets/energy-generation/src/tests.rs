@@ -6509,6 +6509,7 @@ mod ledger_migration {
     fn ledger_moves_from_controller_to_stash() {
         ExtBuilder::default().build_and_execute(|| {
             bond_with_controller(61, 60, 1000);
+            Payee::<Test>::insert(61, RewardDestination::Account(42));
             let ledger = PowerPlant::ledger(60).unwrap();
             let others: Vec<_> = Ledger::<Test>::iter().filter(|(key, _)| *key != 60).collect();
             StorageVersion::new(17).put::<PowerPlant>();
@@ -6518,7 +6519,7 @@ mod ledger_migration {
             assert_eq!(PowerPlant::bonded(61), Some(61));
             assert_eq!(PowerPlant::ledger(61), Some(ledger));
             assert_eq!(PowerPlant::ledger(60), None);
-            assert_eq!(PowerPlant::payee(61), RewardDestination::Controller);
+            assert_eq!(PowerPlant::payee(61), RewardDestination::Account(42));
             assert_eq!(asset::staked::<Test>(&61), 1000);
             for (stash, ledger) in others {
                 assert_eq!(PowerPlant::bonded(stash), Some(stash));
@@ -6574,6 +6575,28 @@ mod ledger_migration {
             assert_eq!(PowerPlant::ledger(61), ledger_61);
             assert_eq!(PowerPlant::ledger(71), ledger_71);
             assert_eq!(PowerPlant::ledger(81), None);
+        });
+    }
+
+    #[test]
+    fn pair_whose_controller_holds_another_ledger_stays() {
+        // The pair of 61 keeps its separate controller, so `try_state` would fail after the test.
+        ExtBuilder::default().build().execute_with(|| {
+            bond_with_controller(61, 60, 1000);
+            let ledger_99 = StakingLedger::<Test>::default_from(99);
+            Ledger::<Test>::insert(60, ledger_99.clone());
+            bond_with_controller(71, 70, 2000);
+            let ledger_71 = PowerPlant::ledger(70).unwrap();
+            StorageVersion::new(17).put::<PowerPlant>();
+
+            Migration::on_runtime_upgrade();
+
+            assert_eq!(PowerPlant::bonded(61), Some(60));
+            assert_eq!(PowerPlant::ledger(60), Some(ledger_99));
+            assert_eq!(PowerPlant::ledger(61), None);
+            assert_eq!(PowerPlant::bonded(71), Some(71));
+            assert_eq!(PowerPlant::ledger(71), Some(ledger_71));
+            assert_eq!(PowerPlant::ledger(70), None);
         });
     }
 
