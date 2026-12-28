@@ -937,14 +937,6 @@ pub(crate) fn staking_events_since_last_call() -> Vec<crate::Event<Test>> {
     all.into_iter().skip(seen).collect()
 }
 
-pub(crate) fn controller_stash_reputation_tier(controller: &AccountId) -> Option<ReputationTier> {
-    let stash = pallet_energy_generation::Ledger::<Test>::get(controller)
-        .expect("Expected to get a controller's ledger")
-        .stash;
-
-    account_reputation_tier(&stash)
-}
-
 pub(crate) fn account_reputation_tier(account: &AccountId) -> Option<ReputationTier> {
     pallet_reputation::AccountReputation::<Test>::get(account)
         .expect("Expected to get account's reputation record")

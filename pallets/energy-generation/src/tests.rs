@@ -262,16 +262,16 @@ fn rewards_should_work() {
         start_session(1);
         assert_eq_uvec!(Session::validators(), [21, 11]);
 
-        let part_for_10 = FixedU128::from_rational(1000, 3000);
-        assert_eq!(controller_stash_reputation_tier(&11), Some(ReputationTier::Trailblazer(1)));
-        let part_for_20 = FixedU128::from_rational(1000, 3000);
-        assert_eq!(controller_stash_reputation_tier(&21), Some(ReputationTier::Trailblazer(1)));
-        let part_for_30 = FixedU128::from_rational(500, 3000);
-        assert_eq!(controller_stash_reputation_tier(&31), Some(ReputationTier::Trailblazer(1)));
+        let part_for_11 = FixedU128::from_rational(1000, 3000);
+        assert_eq!(account_reputation_tier(&11), Some(ReputationTier::Trailblazer(1)));
+        let part_for_21 = FixedU128::from_rational(1000, 3000);
+        assert_eq!(account_reputation_tier(&21), Some(ReputationTier::Trailblazer(1)));
+        let part_for_31 = FixedU128::from_rational(500, 3000);
+        assert_eq!(account_reputation_tier(&31), Some(ReputationTier::Trailblazer(1)));
 
-        let part_for_100_from_10 = Perbill::from_rational::<u32>(200, 3000);
-        assert_eq!(controller_stash_reputation_tier(&101), None);
-        let part_for_100_from_20 = Perbill::from_rational::<u32>(300, 3000);
+        let part_for_101_from_11 = Perbill::from_rational::<u32>(200, 3000);
+        assert_eq!(account_reputation_tier(&101), None);
+        let part_for_101_from_21 = Perbill::from_rational::<u32>(300, 3000);
 
         start_session(2);
         start_session(3);
@@ -284,13 +284,13 @@ fn rewards_should_work() {
 
         assert_eq_error_rate!(
             Assets::balance(VNRG::get(), 11),
-            part_for_10.saturating_mul_int(total_payout_0),
+            part_for_11.saturating_mul_int(total_payout_0),
             2
         );
         assert_eq_error_rate!(Balances::total_balance(&11), init_balance_11, 2);
         assert_eq_error_rate!(
             Assets::balance(VNRG::get(), 21),
-            part_for_20.saturating_mul_int(total_payout_0),
+            part_for_21.saturating_mul_int(total_payout_0),
             2
         );
         assert_eq_error_rate!(Balances::total_balance(&21), init_balance_21, 2);
@@ -298,14 +298,14 @@ fn rewards_should_work() {
         // Not elected validators must get rewards
         assert_eq_error_rate!(
             Assets::balance(VNRG::get(), 31),
-            part_for_30.saturating_mul_int(total_payout_0),
+            part_for_31.saturating_mul_int(total_payout_0),
             2
         );
         assert_eq_error_rate!(Balances::total_balance(&31), init_balance_31, 2);
 
         assert_eq_error_rate!(
             Assets::balance(VNRG::get(), 101),
-            part_for_100_from_10 * total_payout_0 + part_for_100_from_20 * total_payout_0,
+            part_for_101_from_11 * total_payout_0 + part_for_101_from_21 * total_payout_0,
             2
         );
         assert_eq_error_rate!(Balances::total_balance(&101), init_balance_101, 2);
@@ -326,26 +326,26 @@ fn rewards_should_work() {
 
         assert_eq_error_rate!(
             Assets::balance(VNRG::get(), 11),
-            part_for_10.saturating_mul_int(total_payout_0 + total_payout_1),
+            part_for_11.saturating_mul_int(total_payout_0 + total_payout_1),
             2
         );
         assert_eq_error_rate!(Balances::total_balance(&11), init_balance_11, 2);
         assert_eq_error_rate!(
             Assets::balance(VNRG::get(), 21),
-            part_for_20.saturating_mul_int(total_payout_0 + total_payout_1),
+            part_for_21.saturating_mul_int(total_payout_0 + total_payout_1),
             2
         );
         assert_eq_error_rate!(Balances::total_balance(&21), init_balance_21, 2);
         assert_eq_error_rate!(
             Assets::balance(VNRG::get(), 31),
-            part_for_30.saturating_mul_int(total_payout_0 + total_payout_1),
+            part_for_31.saturating_mul_int(total_payout_0 + total_payout_1),
             2
         );
         assert_eq_error_rate!(Balances::total_balance(&31), init_balance_31, 2);
         assert_eq_error_rate!(
             Assets::balance(VNRG::get(), 101),
-            part_for_100_from_10 * (total_payout_0 + total_payout_1)
-                + part_for_100_from_20 * (total_payout_0 + total_payout_1),
+            part_for_101_from_11 * (total_payout_0 + total_payout_1)
+                + part_for_101_from_21 * (total_payout_0 + total_payout_1),
             2
         );
         assert_eq_error_rate!(Balances::total_balance(&101), init_balance_101, 2);
