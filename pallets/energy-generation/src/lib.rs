@@ -235,7 +235,7 @@ pub struct ActiveEraInfo {
 pub enum RewardDestination<AccountId> {
     /// Pay into the stash account.
     Stash,
-    /// Pay into the controller account.
+    /// Pay into the stash account, which is its own controller.
     #[default]
     Controller,
     /// Pay into a specified account.

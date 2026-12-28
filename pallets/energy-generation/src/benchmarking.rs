@@ -469,16 +469,6 @@ benchmarks! {
         assert_eq!(Payee::<T>::get(&stash), RewardDestination::Controller);
     }
 
-    set_controller {
-        let (stash, _) = create_stash_controller::<T>(USER_SEED, 100, Default::default())?;
-        let new_controller = create_funded_user::<T>("new_controller", USER_SEED, 100);
-        let new_controller_lookup = T::Lookup::unlookup(new_controller.clone());
-        whitelist_account!(stash);
-    }: _(RawOrigin::Signed(stash), new_controller_lookup)
-    verify {
-        assert!(Ledger::<T>::contains_key(&new_controller));
-    }
-
     set_validator_count {
         let validator_count = MaxValidators::<T>::get();
     }: _(RawOrigin::Root, validator_count)

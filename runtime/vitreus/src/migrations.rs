@@ -25,6 +25,7 @@ pub type Unreleased = (
         CanceledSlashPayoutStorageName,
         RuntimeDbWeight,
     >,
+    pallet_energy_generation::migrations::v18::MigrateLedgersToStashes<Runtime>,
 );
 
 parameter_types! {

@@ -131,6 +131,109 @@ pub mod v17 {
     >;
 }
 
+/// Making every stash its own controller.
+pub mod v18 {
+    use super::*;
+
+    #[cfg(feature = "try-runtime")]
+    use parity_scale_codec::{Decode, Encode};
+
+    /// Moves the ledger of every stash with a separate controller under the stash and records the
+    /// stash as its own controller in [`Bonded`]. A `Controller` payee then pays the stash.
+    ///
+    /// Stashes that control each other or form a chain of controllers move as well. A pair whose
+    /// controller doesn't hold the ledger of its stash stays as it is, and if a ledger would land
+    /// on one that stays, the migration moves no ledger at all. Only a bug can leave such data.
+    /// The migration logs either case, and its `post_upgrade` fails.
+    pub struct VersionUncheckedMigrateLedgersToStashes<T>(core::marker::PhantomData<T>);
+
+    impl<T: Config> UncheckedOnRuntimeUpgrade for VersionUncheckedMigrateLedgersToStashes<T> {
+        fn on_runtime_upgrade() -> Weight {
+            // Collected first, since the writes below go to `Bonded`.
+            let mut bonded = 0u64;
+            let mut pairs = 0u64;
+            let mut moves = Vec::new();
+            for (stash, controller) in Bonded::<T>::iter() {
+                bonded += 1;
+                if stash == controller {
+                    continue;
+                }
+                pairs += 1;
+                let Some(ledger) = Ledger::<T>::get(&controller).filter(|l| l.stash == stash)
+                else {
+                    log!(error, "No ledger of {:?} under its controller {:?}", stash, controller);
+                    continue;
+                };
+                moves.push((stash, controller, ledger));
+            }
+
+            // The key of a stash may hold the ledger of a stash it controls. That ledger moves
+            // too, and every ledger leaves its controller before any lands under its stash.
+            let mut reads = bonded + pairs;
+            for (stash, ..) in &moves {
+                reads += 1;
+                if Ledger::<T>::contains_key(stash) && !moves.iter().any(|(_, c, _)| c == stash) {
+                    log!(error, "Moved no ledger: a ledger that stays sits under {:?}", stash);
+                    return T::DbWeight::get().reads(reads);
+                }
+            }
+            for (_, controller, _) in &moves {
+                Ledger::<T>::remove(controller);
+            }
+            for (stash, _, ledger) in &moves {
+                Ledger::<T>::insert(stash, ledger);
+                Bonded::<T>::insert(stash, stash);
+            }
+
+            log!(
+                info,
+                "Moved the ledgers of {} out of {} stashes with a separate controller",
+                moves.len(),
+                pairs
+            );
+            T::DbWeight::get().reads_writes(reads, 3 * moves.len() as u64)
+        }
+
+        #[cfg(feature = "try-runtime")]
+        fn pre_upgrade() -> Result<Vec<u8>, TryRuntimeError> {
+            Ok((Bonded::<T>::iter().count() as u64, Ledger::<T>::iter().count() as u64).encode())
+        }
+
+        #[cfg(feature = "try-runtime")]
+        fn post_upgrade(state: Vec<u8>) -> Result<(), TryRuntimeError> {
+            let (bonded, ledgers) = <(u64, u64)>::decode(&mut &state[..])
+                .map_err(|_| "can't decode the bonded and ledger counts")?;
+            frame_support::ensure!(
+                Bonded::<T>::iter().count() as u64 == bonded,
+                "the number of bonded stashes changed"
+            );
+            frame_support::ensure!(
+                Ledger::<T>::iter().count() as u64 == ledgers,
+                "the number of ledgers changed"
+            );
+            for (stash, controller) in Bonded::<T>::iter() {
+                frame_support::ensure!(stash == controller, "a stash has a separate controller");
+            }
+            for (controller, ledger) in Ledger::<T>::iter() {
+                frame_support::ensure!(
+                    ledger.stash == controller,
+                    "a ledger is not under its stash"
+                );
+            }
+            Ok(())
+        }
+    }
+
+    /// [`VersionUncheckedMigrateLedgersToStashes`] that runs once, from storage version 17 to 18.
+    pub type MigrateLedgersToStashes<T> = VersionedMigration<
+        17,
+        18,
+        VersionUncheckedMigrateLedgersToStashes<T>,
+        Pallet<T>,
+        <T as frame_system::Config>::DbWeight,
+    >;
+}
+
 pub struct FixCooperatorStake<T>(core::marker::PhantomData<T>);
 
 impl<T: Config> OnRuntimeUpgrade for FixCooperatorStake<T> {
