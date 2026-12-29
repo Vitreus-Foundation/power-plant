@@ -1,8 +1,10 @@
+use crate::Runtime;
 use frame_support::traits::{ConstU64, GetDefault};
 use pallet_evm_precompile_balances_erc20::{Erc20BalancesPrecompile, Erc20Metadata};
 use pallet_evm_precompile_modexp::Modexp;
 use pallet_evm_precompile_simple::{ECRecover, ECRecoverPublicKey, Identity, Ripemd160, Sha256};
 use pallet_evm_precompileset_assets_erc20::Erc20AssetsPrecompileSet;
+use sp_core::H160;
 
 use precompile_utils::precompile_set::*;
 
@@ -86,6 +88,13 @@ pub type VitreusPrecompiles<R> = PrecompileSetBuilder<
 
 /// `PUSH1 0 PUSH1 0 REVERT`, the code pallet-revive also reports at its precompiles' addresses.
 pub const REVERT_CODE: [u8; 5] = hex_literal::hex!("60006000fd");
+
+/// The addresses of the fixed precompiles in [`VitreusPrecompiles`] from 1024 on, which hold
+/// [`REVERT_CODE`].
+pub fn non_ethereum_fixed_precompiles() -> impl Iterator<Item = H160> {
+    VitreusPrecompiles::<Runtime>::used_addresses_h160()
+        .filter(|address| *address >= H160::from_low_u64_be(1024))
+}
 
 pub mod assets {
     use super::REVERT_CODE;
