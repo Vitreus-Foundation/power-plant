@@ -2248,7 +2248,7 @@ mod assets {
 
 mod precompiles {
     use super::*;
-    use crate::evm::precompiles::assets::asset_precompile_address;
+    use crate::evm::asset_precompile_address;
     use frame_support::{assert_noop, assert_ok};
     use pallet_evm::{AccountCodes, AccountCodesMetadata, IsPrecompileResult, PrecompileSet as _};
     use pallet_evm_precompileset_assets_erc20::AccountIdAssetIdConversion;

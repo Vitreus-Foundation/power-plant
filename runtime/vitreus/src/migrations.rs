@@ -86,14 +86,14 @@ mod launchpad_asset_cursor {
 
 mod assets_evm_revert_code {
     use super::*;
-    use crate::evm::precompiles::assets::{asset_precompile_address, REVERT_CODE};
+    use crate::evm::{asset_precompile_address, REVERT_CODE};
     use frame_support::traits::{Defensive, OnRuntimeUpgrade};
     use pallet_evm::AccountCodes;
 
     /// Gives the assets that existed before [`EvmRevertCode`] the revert code it writes at a new
     /// asset's ERC-20 precompile address.
     ///
-    /// [`EvmRevertCode`]: crate::evm::precompiles::assets::EvmRevertCode
+    /// [`EvmRevertCode`]: crate::evm::EvmRevertCode
     pub struct WriteAssetsEvmRevertCode;
     impl OnRuntimeUpgrade for WriteAssetsEvmRevertCode {
         fn on_runtime_upgrade() -> Weight {

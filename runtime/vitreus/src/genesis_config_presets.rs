@@ -6,7 +6,7 @@
 
 use crate::{
     areas::TreasuryPalletId,
-    evm::precompiles::assets::{asset_precompile_address, REVERT_CODE},
+    evm::{asset_precompile_address, REVERT_CODE},
     opaque::SessionKeys,
     vnrg, vtrs, AccountId, AssetId, AssetsConfig, BabeConfig, Balance, BalancesConfig,
     ConfigurationConfig, CouncilConfig, DynamicEnergyConfig, EVMChainIdConfig, EVMConfig,

@@ -1,7 +1,11 @@
 mod impls;
-pub mod precompiles;
+mod precompiles;
 
 pub use impls::TransactionConverter;
+pub use precompiles::assets::{asset_precompile_address, EvmRevertCode, REVERT_CODE};
+
+use impls::{CurrencyAdapter, FindAuthorTruncated, FixedFeeCalculator};
+use precompiles::VitreusPrecompiles;
 
 use crate::{
     Babe, EVMChainId, EnergyAsset, EnergyFee, Runtime, Timestamp, NORMAL_DISPATCH_RATIO,
@@ -13,10 +17,8 @@ use frame_support::{
     traits::{ConstU32, ConstU64},
     weights::Weight,
 };
-use impls::{CurrencyAdapter, FindAuthorTruncated, FixedFeeCalculator};
 use pallet_ethereum::PostLogContent;
 use pallet_evm::{EnsureAccountId20, IdentityAddressMapping};
-use precompiles::VitreusPrecompiles;
 use sp_core::U256;
 use sp_runtime::Permill;
 

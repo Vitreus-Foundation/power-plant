@@ -547,7 +547,7 @@ impl pallet_assets::Config for Runtime {
     type Freezer = AssetsFreezer;
     type Holder = ();
     type Extra = ();
-    type CallbackHandle = (AssetIdsWithinU32, evm::precompiles::assets::EvmRevertCode);
+    type CallbackHandle = (AssetIdsWithinU32, evm::EvmRevertCode);
     type WeightInfo = pallet_assets::weights::SubstrateWeight<Runtime>;
     type ReserveData = ();
     #[cfg(feature = "runtime-benchmarks")]
