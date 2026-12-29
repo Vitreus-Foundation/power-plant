@@ -155,9 +155,9 @@ pub use areas::{deposit, CouncilCollective, TechnicalCollective};
 
 pub mod areas;
 mod energy;
+mod evm;
 pub mod genesis_config_presets;
 pub mod migrations;
-mod precompiles;
 mod weights;
 mod xcm_config;
 
@@ -167,7 +167,7 @@ mod launchpad;
 #[cfg(test)]
 mod tests;
 
-use precompiles::VitreusPrecompiles;
+use evm::precompiles::VitreusPrecompiles;
 
 // `#[sp_version::runtime_version]` bakes `spec_name` into the wasm section and accepts only a
 // string literal, so each network has its own literal. The remaining fields are supplied once.
@@ -560,7 +560,7 @@ impl pallet_assets::Config for Runtime {
     type Freezer = AssetsFreezer;
     type Holder = ();
     type Extra = ();
-    type CallbackHandle = (AssetIdsWithinU32, precompiles::assets::EvmRevertCode);
+    type CallbackHandle = (AssetIdsWithinU32, evm::precompiles::assets::EvmRevertCode);
     type WeightInfo = pallet_assets::weights::SubstrateWeight<Runtime>;
     type ReserveData = ();
     #[cfg(feature = "runtime-benchmarks")]
