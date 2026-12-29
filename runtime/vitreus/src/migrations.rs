@@ -25,6 +25,7 @@ pub type Unreleased = (
         CanceledSlashPayoutStorageName,
         RuntimeDbWeight,
     >,
+    frame_support::migrations::RemovePallet<HotfixSufficientsPalletName, RuntimeDbWeight>,
 );
 
 parameter_types! {
@@ -33,6 +34,7 @@ parameter_types! {
     pub EnergyGenerationPalletName: &'static str =
         <EnergyGeneration as frame_support::traits::PalletInfoAccess>::name();
     pub const CanceledSlashPayoutStorageName: &'static str = "CanceledSlashPayout";
+    pub const HotfixSufficientsPalletName: &'static str = "HotfixSufficients";
 }
 
 #[cfg(feature = "mainnet-runtime")]

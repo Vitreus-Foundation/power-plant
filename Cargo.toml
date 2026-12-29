@@ -320,7 +320,6 @@ pallet-evm = { git = "https://github.com/Vitreus-Foundation/frontier", branch = 
 pallet-evm-chain-id = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
 pallet-evm-precompile-modexp = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
 pallet-evm-precompile-simple = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
-pallet-hotfix-sufficients = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
 
 # Moonbeam
 pallet-evm-precompile-balances-erc20 = { path = "vendor/pallet-evm-precompile-balances-erc20", default-features = false }

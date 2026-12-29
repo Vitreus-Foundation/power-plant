@@ -21,6 +21,7 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 ### Removed
 
 - Remove unused errors and storage items from `pallet-energy-generation`
+- Remove `pallet-hotfix-sufficients` and clear its storage
 
 ### Fixed
 
