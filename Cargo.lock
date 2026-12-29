@@ -16468,6 +16468,7 @@ dependencies = [
  "pallet-nfts",
  "pallet-nfts-runtime-api",
  "pallet-offences",
+ "pallet-parameters",
  "pallet-preimage",
  "pallet-privileges",
  "pallet-proxy",

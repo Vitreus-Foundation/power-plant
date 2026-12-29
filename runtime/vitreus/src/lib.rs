@@ -88,6 +88,7 @@ use frame_support::weights::constants::RocksDbWeight as RuntimeDbWeight;
 use frame_support::{
     construct_runtime, derive_impl,
     dispatch::GetDispatchInfo,
+    dynamic_params::{dynamic_pallet_params, dynamic_params},
     ord_parameter_types, parameter_types,
     traits::{
         fungible::ItemOf,
@@ -569,6 +570,51 @@ impl pallet_assets::Config for Runtime {
 impl pallet_assets_freezer::Config for Runtime {
     type RuntimeFreezeReason = RuntimeFreezeReason;
     type RuntimeEvent = RuntimeEvent;
+}
+
+// The codec indices below are part of the storage keys and of the encoded `set_parameter` calls, so
+// an index that ran on a network is never changed or reused.
+#[dynamic_params(RuntimeParameters, pallet_parameters::Parameters::<Runtime>)]
+pub mod dynamic_params {
+    use super::*;
+
+    #[dynamic_pallet_params]
+    #[codec(index = 0)]
+    pub mod treasury {
+        /// The VTRS balance the treasury aims to maintain, in base units.
+        ///
+        /// Zero turns fee recycling off.
+        #[codec(index = 0)]
+        pub static TreasuryTargetBalance: Balance = 100_000_000 * UNITS;
+
+        /// The share of fees recycled to the treasury when it holds its target balance.
+        #[codec(index = 1)]
+        pub static FeeRecyclingBaseRate: Permill = Permill::from_percent(12);
+
+        /// How much the recycled share grows when the treasury is empty.
+        ///
+        /// The share changes linearly with the treasury balance and equals the base rate at the
+        /// target balance.
+        #[codec(index = 2)]
+        pub static FeeRecyclingScalingFactor: Permill = Permill::from_percent(2);
+    }
+}
+
+#[cfg(feature = "runtime-benchmarks")]
+impl Default for RuntimeParameters {
+    fn default() -> Self {
+        RuntimeParameters::Treasury(dynamic_params::treasury::Parameters::TreasuryTargetBalance(
+            dynamic_params::treasury::TreasuryTargetBalance,
+            Some(100_000_000 * UNITS),
+        ))
+    }
+}
+
+impl pallet_parameters::Config for Runtime {
+    type RuntimeEvent = RuntimeEvent;
+    type RuntimeParameters = RuntimeParameters;
+    type AdminOrigin = AsEnsureOriginWithArg<EnsureRoot<AccountId>>;
+    type WeightInfo = ();
 }
 
 impl pallet_reputation::Config for Runtime {
@@ -1402,6 +1448,7 @@ impl CustomFee<RuntimeCall, DispatchInfoOf<RuntimeCall>, Balance, GetConstantEne
             | RuntimeCall::XcmPallet(..)
             | RuntimeCall::SimpleVesting(..)
             | RuntimeCall::Multisig(..)
+            | RuntimeCall::Parameters(..)
             | RuntimeCall::Proxy(..)
             | RuntimeCall::Reputation(..)
             | RuntimeCall::OnDemandAssignmentProvider(..) => CallFee::Regular(Self::custom_fee()),
@@ -2121,6 +2168,7 @@ construct_runtime!(
         Sudo: pallet_sudo = 8,
         PoolAssets: pallet_assets::<Instance1> = 9,
         AssetsFreezer: pallet_assets_freezer = 10,
+        Parameters: pallet_parameters = 12,
 
         EVM: pallet_evm = 15,
         EVMChainId: pallet_evm_chain_id = 16,
@@ -2423,6 +2471,7 @@ mod benches {
     define_benchmarks!(
         [frame_system, SystemBench::<Runtime>]
         [pallet_evm, EVM]
+        [pallet_parameters, Parameters]
         [pallet_treasury_extension, TreasuryExtension]
         [pallet_energy_broker, EnergyBroker]
         [polkadot_runtime_parachains::assigner_on_demand, OnDemandAssignmentProvider]
@@ -2436,6 +2485,7 @@ mod benches {
     define_benchmarks!(
         [frame_system, SystemBench::<Runtime>]
         [pallet_evm, EVM]
+        [pallet_parameters, Parameters]
         [pallet_treasury_extension, TreasuryExtension]
         [pallet_energy_broker, EnergyBroker]
         [polkadot_runtime_parachains::assigner_on_demand, OnDemandAssignmentProvider]
