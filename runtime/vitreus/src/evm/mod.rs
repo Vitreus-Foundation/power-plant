@@ -1,10 +1,12 @@
+mod currency;
 mod impls;
 mod precompiles;
 
 pub use impls::TransactionConverter;
 pub use precompiles::assets::{asset_precompile_address, EvmRevertCode, REVERT_CODE};
 
-use impls::{CurrencyAdapter, FindAuthorTruncated, FixedFeeCalculator};
+use currency::CurrencyAdapter;
+use impls::{FindAuthorTruncated, FixedFeeCalculator};
 use precompiles::VitreusPrecompiles;
 
 use crate::{
