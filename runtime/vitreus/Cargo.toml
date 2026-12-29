@@ -81,6 +81,7 @@ pallet-multisig = { workspace = true }
 pallet-nfts = { workspace = true }
 pallet-nfts-runtime-api = { workspace = true }
 pallet-offences = { workspace = true }
+pallet-parameters = { workspace = true }
 pallet-preimage = { workspace = true }
 pallet-proxy = { workspace = true }
 pallet-scheduler = { workspace = true }
@@ -108,7 +109,6 @@ pallet-evm = { workspace = true }
 pallet-evm-chain-id = { workspace = true }
 pallet-evm-precompile-modexp = { workspace = true }
 pallet-evm-precompile-simple = { workspace = true }
-pallet-hotfix-sufficients = { workspace = true }
 
 # Moonbeam
 pallet-evm-precompile-balances-erc20 = { workspace = true }
@@ -188,7 +188,6 @@ try-runtime = [
     "pallet-evm/try-runtime",
     "pallet-faucet/try-runtime",
     "pallet-grandpa/try-runtime",
-    "pallet-hotfix-sufficients/try-runtime",
     "pallet-im-online/try-runtime",
     "pallet-launch-treasury/try-runtime",
     "pallet-launchpad/try-runtime",
@@ -199,6 +198,7 @@ try-runtime = [
     "pallet-nac-managing/try-runtime",
     "pallet-nfts/try-runtime",
     "pallet-offences/try-runtime",
+    "pallet-parameters/try-runtime",
     "pallet-preimage/try-runtime",
     "pallet-privileges/try-runtime",
     "pallet-proxy/try-runtime",
@@ -288,6 +288,7 @@ std = [
     "pallet-nfts-runtime-api/std",
     "pallet-nfts/std",
     "pallet-offences/std",
+    "pallet-parameters/std",
     "pallet-preimage/std",
     "pallet-proxy/std",
     "pallet-scheduler/std",
@@ -313,7 +314,6 @@ std = [
     "pallet-evm-precompile-modexp/std",
     "pallet-evm-precompile-simple/std",
     "pallet-evm/std",
-    "pallet-hotfix-sufficients/std",
     # Moonbeam
     "pallet-evm-precompile-balances-erc20/std",
     "pallet-evm-precompileset-assets-erc20/std",
@@ -368,7 +368,6 @@ runtime-benchmarks = [
     "pallet-evm/runtime-benchmarks",
     "pallet-faucet/runtime-benchmarks",
     "pallet-grandpa/runtime-benchmarks",
-    "pallet-hotfix-sufficients/runtime-benchmarks",
     "pallet-im-online/runtime-benchmarks",
     "pallet-launch-treasury/runtime-benchmarks",
     "pallet-launchpad/runtime-benchmarks",
@@ -379,6 +378,7 @@ runtime-benchmarks = [
     "pallet-nac-managing/runtime-benchmarks",
     "pallet-nfts/runtime-benchmarks",
     "pallet-offences/runtime-benchmarks",
+    "pallet-parameters/runtime-benchmarks",
     "pallet-preimage/runtime-benchmarks",
     "pallet-privileges/runtime-benchmarks",
     "pallet-proxy/runtime-benchmarks",

@@ -13,6 +13,7 @@ pallet-assets = { workspace = true }
 chrono = { workspace = true }
 frame-support = { workspace = true }
 frame-system = { workspace = true }
+pallet-balances = { workspace = true }
 pallet-claiming = { workspace = true }
 pallet-energy-generation = { workspace = true }
 pallet-nac-managing = { workspace = true }
@@ -34,7 +35,6 @@ frame-benchmarking = { workspace = true, optional = true }
 [dev-dependencies]
 pallet-authorship = { workspace = true }
 pallet-session = { workspace = true }
-pallet-balances = { workspace = true }
 pallet-reputation = { workspace = true }
 rand_chacha = { workspace = true }
 sp-tracing = { workspace = true }

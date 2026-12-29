@@ -11,15 +11,24 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 
 - Add the `development`, `local_testnet` and `devnet` genesis presets to the `GenesisBuilder` runtime API
 - Add the `RewardFailed` event to `pallet-energy-generation`
+- Add `pallet-parameters` with the fee recycling parameters of `pallet-treasury-extension`
 - Add an ERC-20 precompile for each `pallet-assets` asset except VNRG
 
 ### Changed
 
 - Report the reward destination in the `Rewarded` event of `pallet-energy-generation`
+- Move the metadata types of `pallet-reputation` to new paths without changing their encoding
 
 ### Removed
 
 - Remove unused errors and storage items from `pallet-energy-generation`
+- Remove `pallet-hotfix-sufficients` and clear its storage
+
+### Fixed
+
+- Fix `pallet-reputation` setting an incorrect reputation tier after a slash
+- Fix `pallet-reputation` calculating incorrect points for a new account
+- Fix `pallet-reputation` slashing extra points
 
 ## [217] - 2026-12-22
 

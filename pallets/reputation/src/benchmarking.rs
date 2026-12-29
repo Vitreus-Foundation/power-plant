@@ -1,7 +1,5 @@
-//! Benchmarking setup for pallet-template
 use super::*;
 
-#[allow(unused)]
 use crate::Pallet as PalletReputation;
 use frame_benchmarking::v2::*;
 use frame_system::RawOrigin;

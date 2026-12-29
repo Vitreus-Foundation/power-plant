@@ -88,6 +88,7 @@ use frame_support::weights::constants::RocksDbWeight as RuntimeDbWeight;
 use frame_support::{
     construct_runtime, derive_impl,
     dispatch::GetDispatchInfo,
+    dynamic_params::{dynamic_pallet_params, dynamic_params},
     ord_parameter_types, parameter_types,
     traits::{
         fungible::ItemOf,
@@ -105,7 +106,9 @@ use pallet_energy_fee::{CallFee, CustomFee};
 use pallet_grandpa::{
     fg_primitives, AuthorityId as GrandpaId, AuthorityList as GrandpaAuthorityList,
 };
-use pallet_reputation::{ReputationTier, RANKS_PER_TIER, REPUTATION_POINTS_PER_DAY};
+use pallet_reputation::{
+    ReputationInterface, ReputationTier, RANKS_PER_TIER, REPUTATION_POINTS_PER_DAY,
+};
 use pallet_transaction_payment::{FeeDetails, InclusionFee};
 // Frontier
 use fp_account::EthereumSignature;
@@ -569,6 +572,51 @@ impl pallet_assets_freezer::Config for Runtime {
     type RuntimeEvent = RuntimeEvent;
 }
 
+// The codec indices below are part of the storage keys and of the encoded `set_parameter` calls, so
+// an index that ran on a network is never changed or reused.
+#[dynamic_params(RuntimeParameters, pallet_parameters::Parameters::<Runtime>)]
+pub mod dynamic_params {
+    use super::*;
+
+    #[dynamic_pallet_params]
+    #[codec(index = 0)]
+    pub mod treasury {
+        /// The VTRS balance the treasury aims to maintain, in base units.
+        ///
+        /// Zero turns fee recycling off.
+        #[codec(index = 0)]
+        pub static TreasuryTargetBalance: Balance = 100_000_000 * UNITS;
+
+        /// The share of fees recycled to the treasury when it holds its target balance.
+        #[codec(index = 1)]
+        pub static FeeRecyclingBaseRate: Permill = Permill::from_percent(12);
+
+        /// How much the recycled share grows when the treasury is empty.
+        ///
+        /// The share changes linearly with the treasury balance and equals the base rate at the
+        /// target balance.
+        #[codec(index = 2)]
+        pub static FeeRecyclingScalingFactor: Permill = Permill::from_percent(2);
+    }
+}
+
+#[cfg(feature = "runtime-benchmarks")]
+impl Default for RuntimeParameters {
+    fn default() -> Self {
+        RuntimeParameters::Treasury(dynamic_params::treasury::Parameters::TreasuryTargetBalance(
+            dynamic_params::treasury::TreasuryTargetBalance,
+            Some(100_000_000 * UNITS),
+        ))
+    }
+}
+
+impl pallet_parameters::Config for Runtime {
+    type RuntimeEvent = RuntimeEvent;
+    type RuntimeParameters = RuntimeParameters;
+    type AdminOrigin = AsEnsureOriginWithArg<EnsureRoot<AccountId>>;
+    type WeightInfo = ();
+}
+
 impl pallet_reputation::Config for Runtime {
     type WeightInfo = ();
 }
@@ -774,7 +822,7 @@ impl Convert<&ReputationTier, FixedU64> for ReputationExposureMultiplier {
 impl ExposureMultiplier<AccountId> for ReputationExposureMultiplier {
     fn bonus_part(account_id: &AccountId) -> FixedU64 {
         Reputation::reputation(account_id)
-            .and_then(|record| record.reputation.tier())
+            .tier()
             .map(|tier| Self::convert(&tier))
             .unwrap_or_default()
     }
@@ -797,7 +845,7 @@ impl pallet_energy_generation::Config for Runtime {
     type BondingDuration = BondingDuration;
     type CollaborativeValidatorReputationTier = CollaborativeValidatorReputationTier;
     type ValidatorReputationTier = ValidatorReputationTier;
-    type EnergyAssetId = LNRG;
+    type EnergyAsset = LiquidEnergyAsset;
     type EraEnergyRateCalculator = DynamicEnergy;
     type HistoryDepth = HistoryDepth;
     type MaxCooperations = MaxCooperations;
@@ -812,6 +860,7 @@ impl pallet_energy_generation::Config for Runtime {
     type Reward = ();
     type RuntimeHoldReason = RuntimeHoldReason;
     type SessionInterface = Self;
+    type ReputationInterface = Reputation;
     type SessionsPerEra = SessionsPerEra;
     type DisablingStrategy = pallet_energy_generation::UpToLimitDisablingStrategy;
     type Slash = ResolveTo<pallet_treasury::TreasuryAccountId<Runtime>, Balances>;
@@ -931,6 +980,7 @@ impl pallet_nac_managing::Config for Runtime {
     type AdminOrigin = EnsureRoot<Self::AccountId>;
     type WeightInfo = pallet_nac_managing::weights::SubstrateWeight<Runtime>;
     type Currency = Balances;
+    type ReputationInterface = Reputation;
     type OnVIPPChanged = Privileges;
     type NftCollectionId = NftCollectionId;
     type VIPPCollectionId = VIPPCollectionId;
@@ -1398,6 +1448,7 @@ impl CustomFee<RuntimeCall, DispatchInfoOf<RuntimeCall>, Balance, GetConstantEne
             | RuntimeCall::XcmPallet(..)
             | RuntimeCall::SimpleVesting(..)
             | RuntimeCall::Multisig(..)
+            | RuntimeCall::Parameters(..)
             | RuntimeCall::Proxy(..)
             | RuntimeCall::Reputation(..)
             | RuntimeCall::OnDemandAssignmentProvider(..) => CallFee::Regular(Self::custom_fee()),
@@ -1824,11 +1875,6 @@ parameter_types! {
     pub DefaultElasticity: Permill = Permill::from_parts(1_000_000);
 }
 
-impl pallet_hotfix_sufficients::Config for Runtime {
-    type AddressMapping = IdentityAddressMapping;
-    type WeightInfo = pallet_hotfix_sufficients::weights::SubstrateWeight<Runtime>;
-}
-
 impl parachains_origin::Config for Runtime {}
 
 impl parachains_configuration::Config for Runtime {
@@ -2117,11 +2163,12 @@ construct_runtime!(
         Sudo: pallet_sudo = 8,
         PoolAssets: pallet_assets::<Instance1> = 9,
         AssetsFreezer: pallet_assets_freezer = 10,
+        Parameters: pallet_parameters = 12,
 
         EVM: pallet_evm = 15,
         EVMChainId: pallet_evm_chain_id = 16,
         Ethereum: pallet_ethereum = 17,
-        HotfixSufficients: pallet_hotfix_sufficients = 18,
+        // HotfixSufficients (removed) = 18,
         Nfts: pallet_nfts = 19,
         Reputation: pallet_reputation = 20,
         AtomicSwap: pallet_atomic_swap = 21,
@@ -2419,6 +2466,7 @@ mod benches {
     define_benchmarks!(
         [frame_system, SystemBench::<Runtime>]
         [pallet_evm, EVM]
+        [pallet_parameters, Parameters]
         [pallet_treasury_extension, TreasuryExtension]
         [pallet_energy_broker, EnergyBroker]
         [polkadot_runtime_parachains::assigner_on_demand, OnDemandAssignmentProvider]
@@ -2432,6 +2480,7 @@ mod benches {
     define_benchmarks!(
         [frame_system, SystemBench::<Runtime>]
         [pallet_evm, EVM]
+        [pallet_parameters, Parameters]
         [pallet_treasury_extension, TreasuryExtension]
         [pallet_energy_broker, EnergyBroker]
         [polkadot_runtime_parachains::assigner_on_demand, OnDemandAssignmentProvider]

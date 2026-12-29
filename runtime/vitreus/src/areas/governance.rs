@@ -1,4 +1,7 @@
 use crate::{
+    dynamic_params::treasury::{
+        FeeRecyclingBaseRate, FeeRecyclingScalingFactor, TreasuryTargetBalance,
+    },
     energy::{EnergyToNativeExchange, LiquidEnergyToNativeExchange, StaticEnergyToNativeExchange},
     AccountId, Balance, Balances, BlockNumber, BlockWeights, Bounties, Council, DemocracyExtension,
     EnergyAsset, LiquidEnergyAsset, MoreThanHalfCouncil, NativeAndAssets, NativeAsset,
@@ -312,12 +315,6 @@ impl OnUnbalanced<NegativeImbalanceOf<Runtime>> for StakingRewardsSink {
             StakingRewardsPalletId::get().into_account_truncating();
         Balances::resolve_creating(&staking_rewards_address, amount);
     }
-}
-
-parameter_types! {
-    pub storage TreasuryTargetBalance: Balance = 100_000_000 * UNITS;
-    pub storage FeeRecyclingBaseRate: Permill = Permill::from_percent(12);
-    pub storage FeeRecyclingScalingFactor: Permill = Permill::from_percent(2);
 }
 
 impl pallet_treasury_extension::Config for Runtime {
