@@ -1875,11 +1875,6 @@ parameter_types! {
     pub DefaultElasticity: Permill = Permill::from_parts(1_000_000);
 }
 
-impl pallet_hotfix_sufficients::Config for Runtime {
-    type AddressMapping = IdentityAddressMapping;
-    type WeightInfo = pallet_hotfix_sufficients::weights::SubstrateWeight<Runtime>;
-}
-
 impl parachains_origin::Config for Runtime {}
 
 impl parachains_configuration::Config for Runtime {
@@ -2173,7 +2168,7 @@ construct_runtime!(
         EVM: pallet_evm = 15,
         EVMChainId: pallet_evm_chain_id = 16,
         Ethereum: pallet_ethereum = 17,
-        HotfixSufficients: pallet_hotfix_sufficients = 18,
+        // HotfixSufficients (removed) = 18,
         Nfts: pallet_nfts = 19,
         Reputation: pallet_reputation = 20,
         AtomicSwap: pallet_atomic_swap = 21,

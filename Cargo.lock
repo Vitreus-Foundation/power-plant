@@ -8036,21 +8036,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "pallet-hotfix-sufficients"
-version = "1.0.0"
-source = "git+https://github.com/Vitreus-Foundation/frontier?branch=stable2512#2b12e2aaa7ced711bf4e562f38217e95303104f0"
-dependencies = [
- "frame-benchmarking",
- "frame-support",
- "frame-system",
- "pallet-evm",
- "parity-scale-codec",
- "scale-info",
- "sp-core",
- "sp-runtime",
-]
-
-[[package]]
 name = "pallet-identity"
 version = "45.0.0"
 source = "git+https://github.com/paritytech/polkadot-sdk?branch=stable2512#e1f0f7a3eabaf4bbfcdb6bf8de98de799bd192b8"
@@ -16456,7 +16441,6 @@ dependencies = [
  "pallet-evm-precompile-simple",
  "pallet-faucet",
  "pallet-grandpa",
- "pallet-hotfix-sufficients",
  "pallet-im-online",
  "pallet-launch-treasury",
  "pallet-launchpad",
