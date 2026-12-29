@@ -2247,7 +2247,7 @@ mod precompiles {
     use super::*;
     use crate::precompiles::assets::asset_precompile_address;
     use frame_support::{assert_noop, assert_ok};
-    use pallet_evm::{AccountCodes, AccountCodesMetadata};
+    use pallet_evm::{AccountCodes, AccountCodesMetadata, IsPrecompileResult, PrecompileSet as _};
     use pallet_evm_precompileset_assets_erc20::AccountIdAssetIdConversion;
 
     const NEW_ASSET: AssetId = 5;
@@ -2257,6 +2257,14 @@ mod precompiles {
             address.into(),
         )
         .map(|(_, asset_id)| asset_id)
+    }
+
+    fn is_precompile(address: H160) -> bool {
+        let precompiles = <Runtime as pallet_evm::Config>::PrecompilesValue::get();
+        matches!(
+            precompiles.is_precompile(address, u64::MAX),
+            IsPrecompileResult::Answer { is_precompile: true, .. }
+        )
     }
 
     #[test]
@@ -2270,10 +2278,15 @@ mod precompiles {
 
     #[test]
     fn vnrg_has_no_asset_precompile() {
-        let address = H160(hex_literal::hex!("0000000000000000000000000000000001200000"));
+        new_test_ext().execute_with(|| {
+            let address = H160(hex_literal::hex!("0000000000000000000000000000000001200000"));
 
-        assert_eq!(asset_precompile_address(VNRG::get()), None);
-        assert_eq!(asset_of(address), None);
+            assert_eq!(asset_precompile_address(VNRG::get()), None);
+            assert_eq!(asset_of(address), None);
+            // VNRG exists as an asset, so only its exclusion keeps this address from being a
+            // precompile.
+            assert!(!is_precompile(address));
+        });
     }
 
     #[test]
@@ -2292,6 +2305,7 @@ mod precompiles {
     fn created_asset_gets_revert_code() {
         new_test_ext().execute_with(|| {
             let address = asset_precompile_address(NEW_ASSET).unwrap();
+            assert!(!is_precompile(address));
 
             assert_ok!(Assets::force_create(
                 RuntimeOrigin::root(),
@@ -2301,6 +2315,7 @@ mod precompiles {
                 1
             ));
 
+            assert!(is_precompile(address));
             assert_eq!(AccountCodes::<Runtime>::get(address), hex_literal::hex!("60006000fd"));
             assert!(AccountCodesMetadata::<Runtime>::contains_key(address));
             assert_eq!(System::account(AccountId::from(address)).sufficients, 1);
