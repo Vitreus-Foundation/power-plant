@@ -1,5 +1,6 @@
 use super::*;
 use pallet_balances::WeightInfo as _;
+use precompile_utils::precompile_set::AddressU64;
 
 pub type Permanent = (
     pallet_xcm::migration::MigrateToLatestXcmVersion<Runtime>,
@@ -27,6 +28,12 @@ pub type Unreleased = (
     >,
     frame_support::migrations::RemovePallet<HotfixSufficientsPalletName, RuntimeDbWeight>,
     assets_evm_revert_code::WriteAssetsEvmRevertCode,
+    // The removed `Sha3FIPS256` precompile.
+    evm::migrations::WriteRevertCodeAt<AddressU64<1024>>,
+    // The `ECRecoverPublicKey` precompile.
+    evm::migrations::WriteRevertCodeAt<AddressU64<1025>>,
+    // The ERC-20 precompile of VTRS.
+    evm::migrations::WriteRevertCodeAt<AddressU64<2048>>,
 );
 
 parameter_types! {
@@ -86,9 +93,8 @@ mod launchpad_asset_cursor {
 
 mod assets_evm_revert_code {
     use super::*;
-    use crate::evm::{asset_precompile_address, REVERT_CODE};
-    use frame_support::traits::{Defensive, OnRuntimeUpgrade};
-    use pallet_evm::AccountCodes;
+    use crate::evm::{asset_precompile_address, migrations::write_revert_code};
+    use frame_support::traits::OnRuntimeUpgrade;
 
     /// Gives the assets that existed before [`EvmRevertCode`] the revert code it writes at a new
     /// asset's ERC-20 precompile address.
@@ -105,22 +111,7 @@ mod assets_evm_revert_code {
                 let Some(address) = asset_precompile_address(id) else {
                     continue;
                 };
-
-                weight.saturating_accrue(db.reads(1));
-                let code = AccountCodes::<Runtime>::get(address);
-                if code.is_empty() {
-                    let _ = EVM::create_account(address, REVERT_CODE.to_vec(), None)
-                        .defensive_proof("Writing code with no caller can't fail");
-                    // `create_account` takes 2 reads and 3 writes. If it creates the account,
-                    // `NacManaging` mints a NAC NFT for it with up to 8 reads and 8 writes more.
-                    weight.saturating_accrue(db.reads_writes(2 + 8, 3 + 8));
-                    log::info!("Wrote the revert code at the ERC-20 precompile of asset {id}");
-                } else if code != REVERT_CODE {
-                    log::error!(
-                        "The ERC-20 precompile address of asset {id} holds code other than the \
-                         revert code"
-                    );
-                }
+                weight.saturating_accrue(write_revert_code(address));
             }
 
             weight
@@ -128,6 +119,9 @@ mod assets_evm_revert_code {
 
         #[cfg(feature = "try-runtime")]
         fn post_upgrade(_state: Vec<u8>) -> Result<(), sp_runtime::TryRuntimeError> {
+            use crate::evm::REVERT_CODE;
+            use pallet_evm::AccountCodes;
+
             for id in pallet_assets::Asset::<Runtime>::iter_keys() {
                 if let Some(address) = asset_precompile_address(id) {
                     frame_support::ensure!(
