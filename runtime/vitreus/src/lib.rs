@@ -42,40 +42,31 @@ use polkadot_runtime_parachains::{
 
 use frame_support::pallet_prelude::{DispatchError, DispatchResult, RuntimeDebug};
 use frame_support::traits::tokens::{
-    fungible,
     fungible::Inspect as FungibleInspect,
     imbalance::{ResolveAssetTo, ResolveTo},
     nonfungibles_v2::{Inspect, InspectEnumerable},
-    DepositConsequence, Fortitude, Precision, Preservation, Provenance, WithdrawConsequence,
+    Fortitude, Precision, Preservation,
 };
 use frame_support::traits::{
-    Currency, EitherOfDiverse, Equals, ExistenceRequirement, Imbalance, ProcessMessage,
-    ProcessMessageError, SignedImbalance, WithdrawReasons,
+    Currency, EitherOfDiverse, Equals, ProcessMessage, ProcessMessageError, WithdrawReasons,
 };
 use parity_scale_codec::{Compact, Decode, DecodeWithMemTracking, Encode, MaxEncodedLen};
 use sp_api::impl_runtime_apis;
-use sp_core::{
-    crypto::{ByteArray, KeyTypeId},
-    OpaqueMetadata, H160, H256, U256,
-};
+use sp_core::{crypto::KeyTypeId, OpaqueMetadata, H160, H256, U256};
 use sp_runtime::traits::{AccountIdConversion, Convert, ConvertInto, Keccak256, One, Zero};
 use sp_runtime::{
     generic, impl_opaque_keys,
     traits::{
-        BlakeTwo256, Block as BlockT, DispatchInfoOf, Dispatchable, ExtrinsicCall, Get,
-        IdentifyAccount, IdentityLookup, NumberFor, OpaqueKeys, PostDispatchInfoOf,
-        UniqueSaturatedInto, Verify,
+        BlakeTwo256, Block as BlockT, DispatchInfoOf, ExtrinsicCall, Get, IdentifyAccount,
+        IdentityLookup, NumberFor, OpaqueKeys, UniqueSaturatedInto, Verify,
     },
-    transaction_validity::{
-        TransactionPriority, TransactionSource, TransactionValidity, TransactionValidityError,
-    },
-    ApplyExtrinsicResult, ConsensusEngineId, FixedI128, FixedPointNumber, FixedU128, FixedU64,
-    Perbill, Percent, Permill, Saturating,
+    transaction_validity::{TransactionPriority, TransactionSource, TransactionValidity},
+    ApplyExtrinsicResult, FixedI128, FixedPointNumber, FixedU128, FixedU64, Perbill, Percent,
+    Permill,
 };
 use sp_staking::{EraIndex, SessionIndex};
 use sp_std::{
     collections::{btree_map::BTreeMap, vec_deque::VecDeque},
-    marker::PhantomData,
     prelude::*,
 };
 use sp_version::RuntimeVersion;
@@ -93,8 +84,8 @@ use frame_support::{
     traits::{
         fungible::ItemOf,
         fungibles::{Balanced, Credit},
-        AsEnsureOriginWithArg, ConstU128, ConstU32, ConstU64, ConstU8, ConstUint, FindAuthor,
-        Hooks, KeyOwnerProofSystem,
+        AsEnsureOriginWithArg, ConstU128, ConstU32, ConstU64, ConstU8, ConstUint, Hooks,
+        KeyOwnerProofSystem,
     },
     weights::{
         constants::WEIGHT_REF_TIME_PER_MILLIS, ConstantMultiplier, Weight, WeightMeter, WeightToFee,
@@ -112,19 +103,14 @@ use pallet_reputation::{
 use pallet_transaction_payment::{FeeDetails, InclusionFee};
 // Frontier
 use fp_account::EthereumSignature;
-use fp_evm::weight_per_gas;
 use fp_rpc::TransactionStatus;
-use pallet_ethereum::{Call::transact, PostLogContent, Transaction as EthereumTransaction};
-use pallet_evm::{
-    Account as EVMAccount, AddressMapping, EnsureAccountId20, FeeCalculator, GasWeightMapping,
-    IdentityAddressMapping, Runner,
-};
+use pallet_ethereum::{Call::transact, Transaction as EthereumTransaction};
+use pallet_evm::{Account as EVMAccount, AddressMapping, FeeCalculator, GasWeightMapping, Runner};
 use pallet_nfts::PalletFeatures;
 use sp_consensus_beefy::{
     ecdsa_crypto::AuthorityId as BeefyId,
     mmr::{BeefyDataProvider, MmrLeafVersion},
 };
-use sp_runtime::transaction_validity::InvalidTransaction;
 use vitreus_runtime_common::{ExposureMultiplier, QuotePrice};
 use xcm::{
     latest::prelude::{AssetId as XcmAssetId, InteriorLocation, Junction},
@@ -152,6 +138,7 @@ pub use parachains_paras::Call as ParasCall;
 pub use paras_sudo_wrapper::Call as ParasSudoWrapperCall;
 
 pub use areas::{deposit, CouncilCollective, TechnicalCollective};
+pub use evm::TransactionConverter;
 
 pub mod areas;
 mod energy;
@@ -167,7 +154,7 @@ mod launchpad;
 #[cfg(test)]
 mod tests;
 
-use evm::precompiles::VitreusPrecompiles;
+use evm::DefaultElasticity;
 
 // `#[sp_version::runtime_version]` bakes `spec_name` into the wasm section and accepts only a
 // string literal, so each network has its own literal. The remaining fields are supplied once.
@@ -1608,273 +1595,6 @@ impl pallet_sudo::Config for Runtime {
     type WeightInfo = pallet_sudo::weights::SubstrateWeight<Runtime>;
 }
 
-impl pallet_evm_chain_id::Config for Runtime {}
-
-pub struct FindAuthorTruncated<F>(PhantomData<F>);
-impl<F: FindAuthor<u32>> FindAuthor<H160> for FindAuthorTruncated<F> {
-    fn find_author<'a, I>(digests: I) -> Option<H160>
-    where
-        I: 'a + IntoIterator<Item = (ConsensusEngineId, &'a [u8])>,
-    {
-        if let Some(author_index) = F::find_author(digests) {
-            let (public, _) = Babe::authorities()[author_index as usize].clone();
-            return Some(H160::from_slice(&public.to_raw_vec()[4..24]));
-        }
-        None
-    }
-}
-
-pub struct FixedFeeCalculator;
-impl FeeCalculator for FixedFeeCalculator {
-    fn min_gas_price() -> (U256, Weight) {
-        (U256::one(), Weight::zero())
-    }
-}
-
-const BLOCK_GAS_LIMIT: u64 = 75_000_000;
-const MAX_POV_SIZE: u64 = 5 * 1024 * 1024;
-
-parameter_types! {
-    pub BlockGasLimit: U256 = U256::from(BLOCK_GAS_LIMIT);
-    pub const GasLimitPovSizeRatio: u64 = BLOCK_GAS_LIMIT.saturating_div(MAX_POV_SIZE);
-    pub PrecompilesValue: VitreusPrecompiles<Runtime> = VitreusPrecompiles::<_>::new();
-    pub WeightPerGas: Weight =
-        Weight::from_parts(weight_per_gas(
-                BLOCK_GAS_LIMIT, NORMAL_DISPATCH_RATIO, WEIGHT_MILLISECS_PER_BLOCK
-                ),
-            0,
-        );
-}
-
-pub struct CurrencyAdapter<T>(core::marker::PhantomData<T>);
-
-impl<T> Currency<AccountId> for CurrencyAdapter<T>
-where
-    T: fungible::Inspect<AccountId> + fungible::Balanced<AccountId> + fungible::Mutate<AccountId>,
-{
-    type Balance = <T as fungible::Inspect<AccountId>>::Balance;
-    type PositiveImbalance = fungible::Debt<AccountId, T>;
-    type NegativeImbalance = fungible::Credit<AccountId, T>;
-
-    fn total_balance(who: &AccountId) -> Self::Balance {
-        T::total_balance(who)
-    }
-
-    fn can_slash(who: &AccountId, value: Self::Balance) -> bool {
-        if value.is_zero() {
-            return true;
-        }
-        Self::free_balance(who) >= value
-    }
-
-    fn total_issuance() -> Self::Balance {
-        T::total_issuance()
-    }
-
-    fn minimum_balance() -> Self::Balance {
-        T::minimum_balance()
-    }
-
-    fn burn(amount: Self::Balance) -> Self::PositiveImbalance {
-        if amount.is_zero() {
-            return Self::PositiveImbalance::zero();
-        }
-        T::rescind(amount)
-    }
-
-    fn issue(amount: Self::Balance) -> Self::NegativeImbalance {
-        if amount.is_zero() {
-            return Self::NegativeImbalance::zero();
-        }
-        T::issue(amount)
-    }
-
-    fn free_balance(who: &AccountId) -> Self::Balance {
-        T::reducible_balance(who, Preservation::Preserve, Fortitude::Polite)
-    }
-
-    fn ensure_can_withdraw(
-        who: &AccountId,
-        amount: Self::Balance,
-        _reasons: WithdrawReasons,
-        _new_balance: Self::Balance,
-    ) -> DispatchResult {
-        if amount.is_zero() {
-            return Ok(());
-        }
-        T::can_withdraw(who, amount).into_result(true).map(|_| ())
-    }
-
-    fn transfer(
-        source: &AccountId,
-        dest: &AccountId,
-        value: Self::Balance,
-        existence_requirement: ExistenceRequirement,
-    ) -> DispatchResult {
-        if value.is_zero() {
-            return Ok(());
-        }
-
-        let preservation = match existence_requirement {
-            ExistenceRequirement::KeepAlive => Preservation::Preserve,
-            ExistenceRequirement::AllowDeath => Preservation::Expendable,
-        };
-        T::transfer(source, dest, value, preservation).map(|_| ())
-    }
-
-    fn slash(who: &AccountId, value: Self::Balance) -> (Self::NegativeImbalance, Self::Balance) {
-        if value.is_zero() {
-            return (Self::NegativeImbalance::zero(), Zero::zero());
-        }
-
-        let imbalance = T::withdraw(
-            who,
-            value,
-            Precision::BestEffort,
-            Preservation::Preserve,
-            Fortitude::Force,
-        )
-        .unwrap_or_else(|_| Self::NegativeImbalance::zero());
-
-        let remaining = value.saturating_sub(imbalance.peek());
-
-        (imbalance, remaining)
-    }
-
-    fn deposit_into_existing(
-        who: &AccountId,
-        value: Self::Balance,
-    ) -> Result<Self::PositiveImbalance, DispatchError> {
-        if value.is_zero() {
-            return Ok(Self::PositiveImbalance::zero());
-        }
-        T::deposit(who, value, Precision::Exact)
-    }
-
-    fn deposit_creating(who: &AccountId, value: Self::Balance) -> Self::PositiveImbalance {
-        if value.is_zero() {
-            return Self::PositiveImbalance::zero();
-        }
-        T::deposit(who, value, Precision::Exact).unwrap_or_else(|_| Self::PositiveImbalance::zero())
-    }
-
-    fn withdraw(
-        who: &AccountId,
-        value: Self::Balance,
-        _reasons: WithdrawReasons,
-        liveness: ExistenceRequirement,
-    ) -> Result<Self::NegativeImbalance, DispatchError> {
-        if value.is_zero() {
-            return Ok(Self::NegativeImbalance::zero());
-        }
-
-        let preservation = match liveness {
-            ExistenceRequirement::KeepAlive => Preservation::Preserve,
-            ExistenceRequirement::AllowDeath => Preservation::Expendable,
-        };
-        T::withdraw(who, value, Precision::Exact, preservation, Fortitude::Polite)
-    }
-
-    fn make_free_balance_be(
-        who: &AccountId,
-        balance: Self::Balance,
-    ) -> SignedImbalance<Self::Balance, Self::PositiveImbalance> {
-        T::set_balance(who, balance);
-        SignedImbalance::Positive(Self::PositiveImbalance::zero())
-    }
-}
-
-impl<T: fungible::Inspect<AccountId>> fungible::Inspect<AccountId> for CurrencyAdapter<T> {
-    type Balance = T::Balance;
-
-    fn total_issuance() -> Self::Balance {
-        T::total_issuance()
-    }
-
-    fn minimum_balance() -> Self::Balance {
-        T::minimum_balance()
-    }
-
-    fn total_balance(who: &AccountId) -> Self::Balance {
-        T::total_balance(who)
-    }
-
-    fn balance(who: &AccountId) -> Self::Balance {
-        T::balance(who)
-    }
-
-    fn reducible_balance(
-        who: &AccountId,
-        preservation: Preservation,
-        force: Fortitude,
-    ) -> Self::Balance {
-        T::reducible_balance(who, preservation, force)
-    }
-
-    fn can_deposit(
-        who: &AccountId,
-        amount: Self::Balance,
-        provenance: Provenance,
-    ) -> DepositConsequence {
-        T::can_deposit(who, amount, provenance)
-    }
-
-    fn can_withdraw(who: &AccountId, amount: Self::Balance) -> WithdrawConsequence<Self::Balance> {
-        T::can_withdraw(who, amount)
-    }
-}
-
-impl pallet_evm::Config for Runtime {
-    type AccountProvider = pallet_evm::FrameSystemAccountProvider<Self>;
-    type FeeCalculator = FixedFeeCalculator;
-    type GasWeightMapping = pallet_evm::FixedGasWeightMapping<Self>;
-    type WeightPerGas = WeightPerGas;
-    type BlockHashMapping = pallet_ethereum::EthereumBlockHashMapping<Self>;
-    type CallOrigin = EnsureAccountId20;
-    type CreateOriginFilter = ();
-    type CreateInnerOriginFilter = ();
-    type WithdrawOrigin = EnsureAccountId20;
-    type AddressMapping = IdentityAddressMapping;
-    type Currency = CurrencyAdapter<EnergyAsset>;
-    type PrecompilesType = VitreusPrecompiles<Self>;
-    type PrecompilesValue = PrecompilesValue;
-    type ChainId = EVMChainId;
-    type BlockGasLimit = BlockGasLimit;
-    type Runner = pallet_evm::runner::stack::Runner<Self>;
-    type OnChargeTransaction = EnergyFee;
-    type OnCreate = ();
-    type FindAuthor = FindAuthorTruncated<Babe>;
-    type GasLimitPovSizeRatio = GasLimitPovSizeRatio;
-    // 0 turns off metering of storage growth: the gas of a transaction doesn't cover the storage
-    // it adds.
-    type GasLimitStorageGrowthRatio = ConstU64<0>;
-    type Timestamp = Timestamp;
-    type WeightInfo = pallet_evm::weights::SubstrateWeight<Runtime>;
-
-    // Cancun, not Frontier's default Osaka, whose calldata floor price (EIP-7623) changes gas
-    // estimates. Cancun's EIP-6780 lets SELFDESTRUCT remove only contracts created in the same
-    // transaction, and the runner clears a removed contract's storage in full, so the clearing
-    // stays within that transaction's gas.
-    fn config() -> &'static pallet_evm::EvmConfig {
-        static CONFIG: pallet_evm::EvmConfig = pallet_evm::EvmConfig::cancun();
-        &CONFIG
-    }
-}
-
-parameter_types! {
-    pub const PostBlockAndTxnHashes: PostLogContent = PostLogContent::BlockAndTxnHashes;
-}
-
-impl pallet_ethereum::Config for Runtime {
-    type StateRoot = pallet_ethereum::IntermediateStateRoot<Self::Version>;
-    type PostLogContent = PostBlockAndTxnHashes;
-    type ExtraDataLength = ConstU32<30>;
-}
-
-parameter_types! {
-    pub DefaultElasticity: Permill = Permill::from_parts(1_000_000);
-}
-
 impl parachains_origin::Config for Runtime {}
 
 impl parachains_configuration::Config for Runtime {
@@ -2269,31 +1989,6 @@ construct_runtime!(
     }
 );
 
-#[derive(Clone)]
-pub struct TransactionConverter;
-
-impl fp_rpc::ConvertTransaction<UncheckedExtrinsic> for TransactionConverter {
-    fn convert_transaction(&self, transaction: pallet_ethereum::Transaction) -> UncheckedExtrinsic {
-        UncheckedExtrinsic::new_bare(
-            pallet_ethereum::Call::<Runtime>::transact { transaction }.into(),
-        )
-    }
-}
-
-impl fp_rpc::ConvertTransaction<opaque::UncheckedExtrinsic> for TransactionConverter {
-    fn convert_transaction(
-        &self,
-        transaction: pallet_ethereum::Transaction,
-    ) -> opaque::UncheckedExtrinsic {
-        let extrinsic = UncheckedExtrinsic::new_bare(
-            pallet_ethereum::Call::<Runtime>::transact { transaction }.into(),
-        );
-        let encoded = extrinsic.encode();
-        opaque::UncheckedExtrinsic::decode(&mut &encoded[..])
-            .expect("Encoded extrinsic is always valid")
-    }
-}
-
 /// The address format for describing accounts.
 pub type Address = AccountId;
 /// Block header type as expected by this runtime.
@@ -2348,111 +2043,6 @@ pub type Executive = frame_executive::Executive<
     AllPalletsWithSystem,
     Migrations,
 >;
-
-// NAC level required for an Ethereum transaction.
-const CALL_ACCESS_LEVEL: u8 = 1;
-
-// user doesn't have NAC to dispatch transaction
-const ACCESS_RESTRICTED: u8 = u8::MAX;
-
-impl fp_self_contained::SelfContainedCall for RuntimeCall {
-    type SignedInfo = H160;
-
-    fn is_self_contained(&self) -> bool {
-        match self {
-            RuntimeCall::Ethereum(call) => call.is_self_contained(),
-            _ => false,
-        }
-    }
-
-    fn check_self_contained(&self) -> Option<Result<Self::SignedInfo, TransactionValidityError>> {
-        match self {
-            RuntimeCall::Ethereum(call) => call.check_self_contained(),
-            _ => None,
-        }
-    }
-
-    fn validate_self_contained(
-        &self,
-        info: &Self::SignedInfo,
-        dispatch_info: &DispatchInfoOf<RuntimeCall>,
-        len: usize,
-    ) -> Option<TransactionValidity> {
-        match self {
-            RuntimeCall::Ethereum(call) => {
-                // The EVM runs Cancun, which has no EIP-7702, so the authorizations of such a
-                // transaction would be ignored.
-                if matches!(
-                    call,
-                    pallet_ethereum::Call::transact {
-                        transaction: pallet_ethereum::Transaction::EIP7702(_)
-                    }
-                ) {
-                    return Some(Err(InvalidTransaction::Call.into()));
-                }
-
-                let account_id =
-                    <Runtime as pallet_evm::Config>::AddressMapping::into_account_id(*info);
-
-                if let CallFee::EVM(amount) =
-                    EnergyFee::dispatch_info_to_fee(self, Some(dispatch_info), None)
-                {
-                    let (_, fee_vtrs_amount) =
-                        if let Some(parts) = EnergyFee::calculate_fee_parts(&account_id, amount) {
-                            parts
-                        } else {
-                            return Some(Err(InvalidTransaction::Payment.into()));
-                        };
-
-                    let vtrs_balance = Balances::reducible_balance(
-                        &account_id,
-                        Preservation::Protect,
-                        Fortitude::Polite,
-                    );
-
-                    if fee_vtrs_amount > vtrs_balance {
-                        return Some(Err(InvalidTransaction::Payment.into()));
-                    }
-                }
-
-                if !NacManaging::user_has_access(account_id, CALL_ACCESS_LEVEL) {
-                    return Some(Err(InvalidTransaction::Custom(ACCESS_RESTRICTED).into()));
-                };
-
-                call.validate_self_contained(info, dispatch_info, len)
-            },
-            _ => None,
-        }
-    }
-
-    fn pre_dispatch_self_contained(
-        &self,
-        info: &Self::SignedInfo,
-        dispatch_info: &DispatchInfoOf<RuntimeCall>,
-        len: usize,
-    ) -> Option<Result<(), TransactionValidityError>> {
-        match self {
-            RuntimeCall::Ethereum(call) => {
-                call.pre_dispatch_self_contained(info, dispatch_info, len)
-            },
-            _ => None,
-        }
-    }
-
-    fn apply_self_contained(
-        self,
-        info: Self::SignedInfo,
-    ) -> Option<sp_runtime::DispatchResultWithInfo<PostDispatchInfoOf<Self>>> {
-        match self {
-            call @ RuntimeCall::Ethereum(pallet_ethereum::Call::transact { .. }) => {
-                Some(call.dispatch(RuntimeOrigin::from(
-                    pallet_ethereum::RawOrigin::EthereumTransaction(info),
-                )))
-            },
-            _ => None,
-        }
-    }
-}
 
 #[cfg(feature = "runtime-benchmarks")]
 #[macro_use]

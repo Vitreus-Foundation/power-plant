@@ -90,7 +90,8 @@ fn set_payout_quota(quota: Balance) {
 
 #[test]
 fn configured_base_extrinsic_weight_is_evm_compatible() {
-    let min_ethereum_transaction_weight = WeightPerGas::get() * 21_000;
+    let min_ethereum_transaction_weight =
+        <Runtime as pallet_evm::Config>::WeightPerGas::get() * 21_000;
     let base_extrinsic = BlockWeights::get().get(DispatchClass::Normal).base_extrinsic;
     assert!(base_extrinsic.ref_time() <= min_ethereum_transaction_weight.ref_time());
 }
@@ -108,7 +109,9 @@ mod energy_fee {
     };
     use pallet_evm::OnChargeEVMTransaction;
     use pallet_transaction_payment::{ChargeTransactionPayment, OnChargeTransaction};
-    use sp_runtime::{traits::DispatchTransaction, Perquintill};
+    use sp_runtime::{
+        traits::DispatchTransaction, transaction_validity::InvalidTransaction, Perquintill,
+    };
     use vitreus_runtime_common::QuotePriceIntoEnergy;
 
     // The fee types as the config wires them, so the tests check what the runtime actually uses.
