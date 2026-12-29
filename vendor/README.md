@@ -18,6 +18,7 @@ vendor/
 | Crate | Replaces upstream through | Why a copy |
 |---|---|---|
 | `pallet-evm-precompile-balances-erc20` | `path` | Moonkit builds against upstream Frontier and we build against our fork, so a git dependency would need a `[patch]` for each Frontier crate it uses, and any change to its code a fork of Moonkit. The copy takes changes as patches and runs its tests in our CI. |
+| `pallet-evm-precompileset-assets-erc20` | `path` | Moonkit builds against upstream Frontier and we build against our fork, so a git dependency would need a `[patch]` for each Frontier crate it uses, and any change to its code a fork of Moonkit. The copy takes changes as patches and runs its tests in our CI. |
 | `polkadot-node-subsystem-types` | `[patch]` | The node needs a fix in `DefaultSubsystemClient::para_backing_state`, which decodes the answer of a runtime built on stable2407 with the stable2512 layout. |
 
 ## What the `[patch]` copies reach
