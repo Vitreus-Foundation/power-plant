@@ -6,13 +6,13 @@
 
 use crate::{
     areas::TreasuryPalletId,
-    evm::{asset_precompile_address, REVERT_CODE},
+    evm::{asset_precompile_address, non_ethereum_fixed_precompiles, REVERT_CODE},
     opaque::SessionKeys,
-    vnrg, vtrs, AccountId, AssetId, AssetsConfig, BabeConfig, Balance, BalancesConfig,
-    ConfigurationConfig, CouncilConfig, DynamicEnergyConfig, EVMChainIdConfig, EVMConfig,
-    EnergyBroker, EnergyBrokerConfig, EnergyGenerationConfig, ImOnlineId, NacManagingConfig,
-    PrivilegesConfig, ReputationConfig, ReputationPoint, RuntimeGenesisConfig, SessionConfig,
-    StakerStatus, SudoConfig, TechnicalCommitteeConfig, BABE_GENESIS_EPOCH_CONFIG,
+    vnrg, vtrs, AccountId, AssetsConfig, BabeConfig, Balance, BalancesConfig, ConfigurationConfig,
+    CouncilConfig, DynamicEnergyConfig, EVMChainIdConfig, EVMConfig, EnergyBroker,
+    EnergyBrokerConfig, EnergyGenerationConfig, ImOnlineId, NacManagingConfig, PrivilegesConfig,
+    ReputationConfig, ReputationPoint, RuntimeGenesisConfig, SessionConfig, StakerStatus,
+    SudoConfig, TechnicalCommitteeConfig, BABE_GENESIS_EPOCH_CONFIG,
     COLLABORATIVE_VALIDATOR_REPUTATION_THRESHOLD, LNRG, SNRG, VNRG,
 };
 use alloc::{collections::BTreeMap, vec, vec::Vec};
@@ -131,7 +131,12 @@ fn dev_chain_genesis(
         (SNRG::get(), root_key, false, 1),
         (LNRG::get(), root_key, false, 1),
     ];
-    let evm_accounts = evm_genesis_accounts(genesis_assets.iter().map(|(id, ..)| *id));
+    // Live networks have the revert code at the non-Ethereum fixed precompiles. Assets created at
+    // genesis skip `EvmRevertCode`, so their ERC-20 precompiles get the code here too.
+    let asset_precompiles =
+        genesis_assets.iter().filter_map(|(id, ..)| asset_precompile_address(*id));
+    let evm_accounts =
+        evm_genesis_accounts(asset_precompiles.chain(non_ethereum_fixed_precompiles()));
 
     build_struct_json_patch!(RuntimeGenesisConfig {
         sudo: SudoConfig { key: Some(root_key) },
@@ -226,15 +231,13 @@ fn authority_keys_from_seed(seed: &str) -> (AccountId, SessionKeys) {
     )
 }
 
-/// Assets created at genesis skip `EvmRevertCode`, so pallet-evm's genesis writes its code at
-/// their ERC-20 precompiles. It writes the code through `create_account`, as the callback does,
-/// so the callback removes it when such an asset is destroyed.
+/// Pallet-evm's genesis writes the revert code at `addresses` through `create_account`, as
+/// `EvmRevertCode` does, so the callback removes it when an asset created at genesis is destroyed.
 fn evm_genesis_accounts(
-    asset_ids: impl IntoIterator<Item = AssetId>,
+    addresses: impl IntoIterator<Item = H160>,
 ) -> BTreeMap<H160, GenesisAccount> {
-    asset_ids
+    addresses
         .into_iter()
-        .filter_map(asset_precompile_address)
         .map(|address| {
             let account = GenesisAccount {
                 nonce: U256::zero(),

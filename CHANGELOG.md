@@ -29,6 +29,7 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 - Fix `pallet-reputation` setting an incorrect reputation tier after a slash
 - Fix `pallet-reputation` calculating incorrect points for a new account
 - Fix `pallet-reputation` slashing extra points
+- Fix `eth_getCode` returning no code for the VTRS ERC-20 and other non-Ethereum precompiles
 
 ## [217] - 2026-12-22
 

@@ -1,8 +1,10 @@
+use crate::Runtime;
 use frame_support::traits::{ConstU64, GetDefault};
 use pallet_evm_precompile_balances_erc20::{Erc20BalancesPrecompile, Erc20Metadata};
 use pallet_evm_precompile_modexp::Modexp;
 use pallet_evm_precompile_simple::{ECRecover, ECRecoverPublicKey, Identity, Ripemd160, Sha256};
 use pallet_evm_precompileset_assets_erc20::Erc20AssetsPrecompileSet;
+use sp_core::H160;
 
 use precompile_utils::precompile_set::*;
 
@@ -38,6 +40,9 @@ type EthereumPrecompilesChecks = (AcceptDelegateCall, CallableByContract, Callab
 // Contracts call precompiles by address, so once a runtime on a network has used an address, no
 // other precompile may take it. A removed precompile stays here as `RemovedPrecompileAt` with its
 // name in a comment, and only that precompile may come back to its address.
+//
+// Each precompile here from 1024 on has `REVERT_CODE` at its address, and a removed one keeps it.
+// A new one gets it from a `WriteRevertCodeAt` migration.
 #[precompile_utils::precompile_name_from_address]
 type VitreusPrecompilesAt<R> = (
     // Ethereum precompiles:
@@ -81,7 +86,18 @@ pub type VitreusPrecompiles<R> = PrecompileSetBuilder<
     ),
 >;
 
+/// `PUSH1 0 PUSH1 0 REVERT`, the code pallet-revive also reports at its precompiles' addresses.
+pub const REVERT_CODE: [u8; 5] = hex_literal::hex!("60006000fd");
+
+/// The addresses of the fixed precompiles in [`VitreusPrecompiles`] from 1024 on, which hold
+/// [`REVERT_CODE`].
+pub fn non_ethereum_fixed_precompiles() -> impl Iterator<Item = H160> {
+    VitreusPrecompiles::<Runtime>::used_addresses_h160()
+        .filter(|address| *address >= H160::from_low_u64_be(1024))
+}
+
 pub mod assets {
+    use super::REVERT_CODE;
     use crate::{AccountId, AssetId, Runtime, EVM, VNRG};
     use alloc::vec::Vec;
     use frame_support::traits::Defensive;
@@ -132,9 +148,6 @@ pub mod assets {
         }
     }
 
-    /// `PUSH1 0 PUSH1 0 REVERT`, the code pallet-revive also reports at its precompiles' addresses.
-    pub const REVERT_CODE: [u8; 5] = hex_literal::hex!("60006000fd");
-
     /// Writes code that reverts at an asset's ERC-20 precompile address when the asset is created
     /// and removes it when the asset is destroyed.
     ///
@@ -163,6 +176,60 @@ pub mod assets {
                 }
             }
 
+            Ok(())
+        }
+    }
+}
+
+pub mod migrations {
+    use super::REVERT_CODE;
+    use crate::{Runtime, EVM};
+    use core::marker::PhantomData;
+    use frame_support::{
+        traits::{Defensive, Get, OnRuntimeUpgrade},
+        weights::Weight,
+    };
+    use pallet_evm::AccountCodes;
+    use sp_core::H160;
+
+    /// Writes [`REVERT_CODE`] at `address` if it holds no code, and returns the weight.
+    ///
+    /// Other code stays in place and is logged as an error.
+    pub fn write_revert_code(address: H160) -> Weight {
+        let db = <Runtime as frame_system::Config>::DbWeight::get();
+        let code = AccountCodes::<Runtime>::get(address);
+        if !code.is_empty() {
+            if code != REVERT_CODE {
+                log::error!("{address:?} holds code other than the revert code");
+            }
+            return db.reads(1);
+        }
+
+        let _ = EVM::create_account(address, REVERT_CODE.to_vec(), None)
+            .defensive_proof("Writing code with no caller can't fail");
+        log::info!("Wrote the revert code at {address:?}");
+        // Reading the code takes 1 read, and `create_account` 2 reads and 3 writes. If it creates
+        // the account, `NacManaging` mints a NAC NFT for it with 8 reads and 8 writes more when the
+        // first item id it tries is free.
+        db.reads_writes(1 + 2 + 8, 3 + 8)
+    }
+
+    /// Writes [`REVERT_CODE`] at the address of a precompile that has run without it, as
+    /// [`EvmRevertCode`] does at a new asset's ERC-20 precompile.
+    ///
+    /// [`EvmRevertCode`]: super::assets::EvmRevertCode
+    pub struct WriteRevertCodeAt<PrecompileAddress>(PhantomData<PrecompileAddress>);
+    impl<PrecompileAddress: Get<H160>> OnRuntimeUpgrade for WriteRevertCodeAt<PrecompileAddress> {
+        fn on_runtime_upgrade() -> Weight {
+            write_revert_code(PrecompileAddress::get())
+        }
+
+        #[cfg(feature = "try-runtime")]
+        fn post_upgrade(_state: alloc::vec::Vec<u8>) -> Result<(), sp_runtime::TryRuntimeError> {
+            frame_support::ensure!(
+                AccountCodes::<Runtime>::get(PrecompileAddress::get()) == REVERT_CODE,
+                "A precompile address holds no revert code"
+            );
             Ok(())
         }
     }
