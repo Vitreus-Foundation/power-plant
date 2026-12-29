@@ -1,0 +1,173 @@
+use crate::{
+    opaque, Babe, Balances, EnergyFee, NacManaging, Runtime, RuntimeCall, RuntimeOrigin,
+    UncheckedExtrinsic,
+};
+use core::marker::PhantomData;
+use frame_support::{
+    traits::{
+        fungible::Inspect as _,
+        tokens::{Fortitude, Preservation},
+        FindAuthor,
+    },
+    weights::Weight,
+};
+use pallet_energy_fee::{CallFee, CustomFee};
+use pallet_evm::{AddressMapping, FeeCalculator};
+use parity_scale_codec::{Decode, Encode};
+use sp_core::{crypto::ByteArray, H160, U256};
+use sp_runtime::{
+    traits::{DispatchInfoOf, Dispatchable, PostDispatchInfoOf},
+    transaction_validity::{InvalidTransaction, TransactionValidity, TransactionValidityError},
+    ConsensusEngineId,
+};
+
+pub struct FixedFeeCalculator;
+impl FeeCalculator for FixedFeeCalculator {
+    fn min_gas_price() -> (U256, Weight) {
+        (U256::one(), Weight::zero())
+    }
+}
+
+pub struct FindAuthorTruncated<F>(PhantomData<F>);
+impl<F: FindAuthor<u32>> FindAuthor<H160> for FindAuthorTruncated<F> {
+    fn find_author<'a, I>(digests: I) -> Option<H160>
+    where
+        I: 'a + IntoIterator<Item = (ConsensusEngineId, &'a [u8])>,
+    {
+        if let Some(author_index) = F::find_author(digests) {
+            let (public, _) = Babe::authorities()[author_index as usize].clone();
+            return Some(H160::from_slice(&public.to_raw_vec()[4..24]));
+        }
+        None
+    }
+}
+
+#[derive(Clone)]
+pub struct TransactionConverter;
+
+impl fp_rpc::ConvertTransaction<UncheckedExtrinsic> for TransactionConverter {
+    fn convert_transaction(&self, transaction: pallet_ethereum::Transaction) -> UncheckedExtrinsic {
+        UncheckedExtrinsic::new_bare(
+            pallet_ethereum::Call::<Runtime>::transact { transaction }.into(),
+        )
+    }
+}
+
+impl fp_rpc::ConvertTransaction<opaque::UncheckedExtrinsic> for TransactionConverter {
+    fn convert_transaction(
+        &self,
+        transaction: pallet_ethereum::Transaction,
+    ) -> opaque::UncheckedExtrinsic {
+        let extrinsic = UncheckedExtrinsic::new_bare(
+            pallet_ethereum::Call::<Runtime>::transact { transaction }.into(),
+        );
+        let encoded = extrinsic.encode();
+        opaque::UncheckedExtrinsic::decode(&mut &encoded[..])
+            .expect("Encoded extrinsic is always valid")
+    }
+}
+
+// NAC level required for an Ethereum transaction.
+const CALL_ACCESS_LEVEL: u8 = 1;
+
+// user doesn't have NAC to dispatch transaction
+const ACCESS_RESTRICTED: u8 = u8::MAX;
+
+impl fp_self_contained::SelfContainedCall for RuntimeCall {
+    type SignedInfo = H160;
+
+    fn is_self_contained(&self) -> bool {
+        match self {
+            RuntimeCall::Ethereum(call) => call.is_self_contained(),
+            _ => false,
+        }
+    }
+
+    fn check_self_contained(&self) -> Option<Result<Self::SignedInfo, TransactionValidityError>> {
+        match self {
+            RuntimeCall::Ethereum(call) => call.check_self_contained(),
+            _ => None,
+        }
+    }
+
+    fn validate_self_contained(
+        &self,
+        info: &Self::SignedInfo,
+        dispatch_info: &DispatchInfoOf<RuntimeCall>,
+        len: usize,
+    ) -> Option<TransactionValidity> {
+        match self {
+            RuntimeCall::Ethereum(call) => {
+                // The EVM runs Cancun, which has no EIP-7702, so the authorizations of such a
+                // transaction would be ignored.
+                if matches!(
+                    call,
+                    pallet_ethereum::Call::transact {
+                        transaction: pallet_ethereum::Transaction::EIP7702(_)
+                    }
+                ) {
+                    return Some(Err(InvalidTransaction::Call.into()));
+                }
+
+                let account_id =
+                    <Runtime as pallet_evm::Config>::AddressMapping::into_account_id(*info);
+
+                if let CallFee::EVM(amount) =
+                    EnergyFee::dispatch_info_to_fee(self, Some(dispatch_info), None)
+                {
+                    let (_, fee_vtrs_amount) =
+                        if let Some(parts) = EnergyFee::calculate_fee_parts(&account_id, amount) {
+                            parts
+                        } else {
+                            return Some(Err(InvalidTransaction::Payment.into()));
+                        };
+
+                    let vtrs_balance = Balances::reducible_balance(
+                        &account_id,
+                        Preservation::Protect,
+                        Fortitude::Polite,
+                    );
+
+                    if fee_vtrs_amount > vtrs_balance {
+                        return Some(Err(InvalidTransaction::Payment.into()));
+                    }
+                }
+
+                if !NacManaging::user_has_access(account_id, CALL_ACCESS_LEVEL) {
+                    return Some(Err(InvalidTransaction::Custom(ACCESS_RESTRICTED).into()));
+                };
+
+                call.validate_self_contained(info, dispatch_info, len)
+            },
+            _ => None,
+        }
+    }
+
+    fn pre_dispatch_self_contained(
+        &self,
+        info: &Self::SignedInfo,
+        dispatch_info: &DispatchInfoOf<RuntimeCall>,
+        len: usize,
+    ) -> Option<Result<(), TransactionValidityError>> {
+        match self {
+            RuntimeCall::Ethereum(call) => {
+                call.pre_dispatch_self_contained(info, dispatch_info, len)
+            },
+            _ => None,
+        }
+    }
+
+    fn apply_self_contained(
+        self,
+        info: Self::SignedInfo,
+    ) -> Option<sp_runtime::DispatchResultWithInfo<PostDispatchInfoOf<Self>>> {
+        match self {
+            call @ RuntimeCall::Ethereum(pallet_ethereum::Call::transact { .. }) => {
+                Some(call.dispatch(RuntimeOrigin::from(
+                    pallet_ethereum::RawOrigin::EthereumTransaction(info),
+                )))
+            },
+            _ => None,
+        }
+    }
+}
