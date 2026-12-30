@@ -4,9 +4,10 @@ use crate::{
     },
     energy::{EnergyToNativeExchange, LiquidEnergyToNativeExchange, StaticEnergyToNativeExchange},
     AccountId, Balance, Balances, BlockNumber, Bounties, CouncilCollective, EnergyAsset,
-    LiquidEnergyAsset, MoreThanHalfCouncil, NativeAndAssets, NativeAsset, NativeOrAssetId, Runtime,
-    RuntimeEvent, StaticEnergyAsset, System, TechnicalCollective, Treasury, TreasuryExtension,
-    DAYS, MICRO_VTRS, MINUTES, NANO_VTRS, PICO_VTRS, UNITS, VNRG,
+    LiquidEnergyAsset, NativeAndAssets, NativeAsset, NativeOrAssetId, RootOrCouncilMoreThan,
+    RootOrTechnicalCommitteeMoreThan, Runtime, RuntimeEvent, StaticEnergyAsset, System,
+    TechnicalCollective, Treasury, TreasuryExtension, DAYS, MICRO_VTRS, MINUTES, NANO_VTRS,
+    PICO_VTRS, UNITS, VNRG,
 };
 use frame_support::{
     parameter_types,
@@ -15,11 +16,11 @@ use frame_support::{
             pay::{PayAssetFromAccount, PayFromAccount},
             UnityAssetBalanceConversion, UnityOrOuterConversion,
         },
-        Currency, EitherOf, EitherOfDiverse, Equals, OnUnbalanced,
+        Currency, EitherOf, Equals, OnUnbalanced,
     },
     PalletId,
 };
-use frame_system::{EnsureRoot, EnsureWithSuccess};
+use frame_system::EnsureWithSuccess;
 use pallet_treasury::NegativeImbalanceOf;
 use polkadot_runtime_common::prod_or_fast;
 use sp_runtime::{
@@ -51,7 +52,7 @@ parameter_types! {
 impl pallet_treasury::Config for Runtime {
     type PalletId = TreasuryPalletId;
     type Currency = Balances;
-    type RejectOrigin = MoreThanHalfCouncil;
+    type RejectOrigin = RootOrCouncilMoreThan<1, 2>;
     type RuntimeEvent = RuntimeEvent;
     type SpendPeriod = SpendPeriod;
     type Burn = Burn;
@@ -109,10 +110,7 @@ parameter_types! {
 pub type TechnicalCommitteeTreasury = pallet_treasury::Instance1;
 impl pallet_treasury::Config<TechnicalCommitteeTreasury> for Runtime {
     type Currency = Balances;
-    type RejectOrigin = EitherOfDiverse<
-        EnsureRoot<AccountId>,
-        pallet_collective::EnsureProportionMoreThan<AccountId, TechnicalCollective, 1, 2>,
-    >;
+    type RejectOrigin = RootOrTechnicalCommitteeMoreThan<1, 2>;
     type RuntimeEvent = RuntimeEvent;
     type SpendPeriod = SpendPeriod;
     type Burn = Burn;
