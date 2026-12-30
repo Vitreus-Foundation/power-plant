@@ -50,8 +50,8 @@ use frame_support::traits::tokens::{
     Fortitude, Precision, Preservation,
 };
 use frame_support::traits::{
-    Currency, EitherOfDiverse, Equals, LinearStoragePrice, PrivilegeCmp, ProcessMessage,
-    ProcessMessageError, WithdrawReasons,
+    Currency, Equals, LinearStoragePrice, PrivilegeCmp, ProcessMessage, ProcessMessageError,
+    WithdrawReasons,
 };
 use parity_scale_codec::{Compact, Decode, DecodeWithMemTracking, Encode, MaxEncodedLen};
 use sp_api::impl_runtime_apis;
@@ -158,7 +158,10 @@ mod launchpad;
 mod tests;
 
 use evm::DefaultElasticity;
-use governance::{CouncilCollective, RootOrCouncilMoreThan, TechnicalCollective};
+use governance::{
+    CouncilCollective, RootOrCouncilAtLeast, RootOrCouncilMoreThan,
+    RootOrTechnicalCommitteeMoreThan, TechnicalCollective,
+};
 
 // `#[sp_version::runtime_version]` bakes `spec_name` into the wasm section and accepts only a
 // string literal, so each network has its own literal. The remaining fields are supplied once.
@@ -823,13 +826,8 @@ impl pallet_energy_generation::BenchmarkingConfig for EnergyGenerationBenchmarkC
     type MaxCooperators = ConstU32<1000>;
 }
 
-type EnergyGenerationAdminOrigin = EitherOfDiverse<
-    EnsureRoot<AccountId>,
-    pallet_collective::EnsureProportionAtLeast<AccountId, CouncilCollective, 3, 4>,
->;
-
 impl pallet_energy_generation::Config for Runtime {
-    type AdminOrigin = EnergyGenerationAdminOrigin;
+    type AdminOrigin = RootOrCouncilAtLeast<3, 4>;
     type BenchmarkingConfig = EnergyGenerationBenchmarkConfig;
     type BondingDuration = BondingDuration;
     type CollaborativeValidatorReputationTier = CollaborativeValidatorReputationTier;
@@ -1665,18 +1663,13 @@ impl PrivilegeCmp<OriginCaller> for OriginPrivilegeCmp {
     }
 }
 
-type ScheduleOrigin = EitherOfDiverse<
-    EnsureRoot<AccountId>,
-    pallet_collective::EnsureProportionAtLeast<AccountId, CouncilCollective, 1, 2>,
->;
-
 impl pallet_scheduler::Config for Runtime {
     type RuntimeOrigin = RuntimeOrigin;
     type RuntimeEvent = RuntimeEvent;
     type PalletsOrigin = OriginCaller;
     type RuntimeCall = RuntimeCall;
     type MaximumWeight = MaximumSchedulerWeight;
-    type ScheduleOrigin = ScheduleOrigin;
+    type ScheduleOrigin = RootOrCouncilAtLeast<1, 2>;
     type MaxScheduledPerBlock = MaxScheduledPerBlock;
     type WeightInfo = pallet_scheduler::weights::SubstrateWeight<Runtime>;
     type OriginPrivilegeCmp = OriginPrivilegeCmp;

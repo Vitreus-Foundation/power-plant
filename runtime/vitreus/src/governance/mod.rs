@@ -1,7 +1,10 @@
 mod currency;
 mod origins;
 
-pub use origins::RootOrCouncilMoreThan;
+pub use origins::{
+    RootOrCouncilAtLeast, RootOrCouncilMoreThan, RootOrTechnicalCommitteeAtLeast,
+    RootOrTechnicalCommitteeMoreThan,
+};
 
 use currency::VotingCurrency;
 
@@ -10,11 +13,7 @@ use crate::{
     OriginCaller, Preimage, Runtime, RuntimeCall, RuntimeEvent, RuntimeOrigin, Scheduler,
     TechnicalCommittee, Treasury, DAYS, HOURS, MINUTES, MONTHS, UNITS,
 };
-use frame_support::{
-    parameter_types,
-    traits::{EitherOfDiverse, LockIdentifier},
-    weights::Weight,
-};
+use frame_support::{parameter_types, traits::LockIdentifier, weights::Weight};
 use frame_system::EnsureRoot;
 use polkadot_runtime_common::prod_or_fast;
 use sp_core::ConstU32;
@@ -151,50 +150,20 @@ impl pallet_democracy::Config for Runtime {
     type MaxProposals = MaxProposals;
     type MaxDeposits = ConstU32<100>;
     type MaxBlacklisted = ConstU32<100>;
-    /// A straight majority of the council can decide what their next motion is.
-    type ExternalOrigin = EitherOfDiverse<
-        pallet_collective::EnsureProportionAtLeast<AccountId, CouncilCollective, 1, 2>,
-        frame_system::EnsureRoot<AccountId>,
-    >;
-    /// A 60% super-majority can have the next scheduled referendum be a straight majority-carries vote.
-    type ExternalMajorityOrigin = EitherOfDiverse<
-        pallet_collective::EnsureProportionAtLeast<AccountId, CouncilCollective, 3, 5>,
-        frame_system::EnsureRoot<AccountId>,
-    >;
-    /// A unanimous council can have the next scheduled referendum be a straight default-carries
-    /// (NTB) vote.
-    type ExternalDefaultOrigin = EitherOfDiverse<
-        pallet_collective::EnsureProportionAtLeast<AccountId, CouncilCollective, 1, 1>,
-        frame_system::EnsureRoot<AccountId>,
-    >;
+    type ExternalOrigin = RootOrCouncilAtLeast<1, 2>;
+    type ExternalMajorityOrigin = RootOrCouncilAtLeast<3, 5>;
+    type ExternalDefaultOrigin = RootOrCouncilAtLeast<1, 1>;
     #[cfg(feature = "mainnet-runtime")]
     type SubmitOrigin = frame_system::EnsureSigned<AccountId>;
     // Only Root submits public proposals on testnet, with the deposit reserved from the treasury.
     #[cfg(feature = "testnet-runtime")]
     type SubmitOrigin =
         frame_system::EnsureRootWithSuccess<AccountId, pallet_treasury::TreasuryAccountId<Runtime>>;
-    /// Two thirds of the technical committee can have an `ExternalMajority/ExternalDefault` vote
-    /// be tabled immediately and with a shorter voting/enactment period.
-    type FastTrackOrigin = EitherOfDiverse<
-        pallet_collective::EnsureProportionAtLeast<AccountId, TechnicalCollective, 2, 3>,
-        frame_system::EnsureRoot<AccountId>,
-    >;
-    type InstantOrigin = EitherOfDiverse<
-        pallet_collective::EnsureProportionAtLeast<AccountId, TechnicalCollective, 1, 1>,
-        frame_system::EnsureRoot<AccountId>,
-    >;
-    // To cancel a proposal which has been passed, 2/3 of the council must agree to it.
-    type CancellationOrigin = EitherOfDiverse<
-        pallet_collective::EnsureProportionAtLeast<AccountId, CouncilCollective, 2, 3>,
-        EnsureRoot<AccountId>,
-    >;
+    type FastTrackOrigin = RootOrTechnicalCommitteeAtLeast<2, 3>;
+    type InstantOrigin = RootOrTechnicalCommitteeAtLeast<1, 1>;
+    type CancellationOrigin = RootOrCouncilAtLeast<2, 3>;
     type BlacklistOrigin = EnsureRoot<AccountId>;
-    // To cancel a proposal before it has been passed, the technical committee must be unanimous or
-    // Root must agree.
-    type CancelProposalOrigin = EitherOfDiverse<
-        pallet_collective::EnsureProportionAtLeast<AccountId, TechnicalCollective, 1, 1>,
-        EnsureRoot<AccountId>,
-    >;
+    type CancelProposalOrigin = RootOrTechnicalCommitteeAtLeast<1, 1>;
     // Any single technical committee member may veto a coming council proposal, however they can
     // only do it once and it lasts only for the cooloff period.
     type VetoOrigin = pallet_collective::EnsureMember<AccountId, TechnicalCollective>;
@@ -203,9 +172,6 @@ impl pallet_democracy::Config for Runtime {
 }
 
 impl pallet_democracy_extension::Config for Runtime {
-    type ManageOrigin = EitherOfDiverse<
-        pallet_collective::EnsureProportionAtLeast<AccountId, TechnicalCollective, 2, 3>,
-        frame_system::EnsureRoot<AccountId>,
-    >;
+    type ManageOrigin = RootOrTechnicalCommitteeAtLeast<2, 3>;
     type Currency = VotingCurrency;
 }
