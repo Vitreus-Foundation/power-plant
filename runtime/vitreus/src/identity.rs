@@ -1,14 +1,11 @@
 //! Configures `pallet_identity`, whose records have the fields of the People chains.
 
 use crate::{
-    deposit, AccountId, Balance, Balances, CouncilCollective, Runtime, RuntimeEvent, Signature,
+    deposit, AccountId, Balance, Balances, RootOrCouncilAtLeast, Runtime, RuntimeEvent, Signature,
     Treasury, DAYS, UNITS,
 };
 use enumflags2::{bitflags, BitFlags};
-use frame_support::{
-    parameter_types,
-    traits::{ConstU32, EitherOfDiverse},
-};
+use frame_support::{parameter_types, traits::ConstU32};
 use frame_system::EnsureRoot;
 use pallet_identity::{Data, IdentityInformationProvider};
 use parity_scale_codec::{Decode, DecodeWithMemTracking, Encode, MaxEncodedLen};
@@ -42,10 +39,7 @@ impl pallet_identity::Config for Runtime {
     type IdentityInformation = IdentityInfo;
     type MaxRegistrars = ConstU32<20>;
     type Slashed = Treasury;
-    type ForceOrigin = EitherOfDiverse<
-        EnsureRoot<AccountId>,
-        pallet_collective::EnsureProportionAtLeast<AccountId, CouncilCollective, 3, 5>,
-    >;
+    type ForceOrigin = RootOrCouncilAtLeast<3, 5>;
     type RegistrarOrigin = EnsureRoot<AccountId>;
     type OffchainSignature = Signature;
     type SigningPublicKey = <Signature as Verify>::Signer;
