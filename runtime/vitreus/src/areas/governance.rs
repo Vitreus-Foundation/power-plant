@@ -1,14 +1,12 @@
 use crate::{
-    AccountId, Balance, Balances, BlockNumber, BlockWeights, Council, DemocracyExtension,
-    MoreThanHalfCouncil, OriginCaller, Preimage, Runtime, RuntimeCall, RuntimeEvent,
-    RuntimeHoldReason, RuntimeOrigin, Scheduler, System, TechnicalCommittee, Treasury, CENTS, DAYS,
-    HOURS, MILLICENTS, MINUTES, MONTHS, UNITS,
+    deposit, AccountId, Balance, Balances, BlockNumber, BlockWeights, Council, DemocracyExtension,
+    MoreThanHalfCouncil, OriginCaller, Preimage, Runtime, RuntimeCall, RuntimeEvent, RuntimeOrigin,
+    Scheduler, TechnicalCommittee, Treasury, DAYS, HOURS, MINUTES, MONTHS, UNITS,
 };
 
-use frame_support::traits::fungible::HoldConsideration;
 use frame_support::traits::{
-    BalanceStatus, Currency, ExistenceRequirement, LinearStoragePrice, LockIdentifier,
-    LockableCurrency, ReservableCurrency, SignedImbalance, WithdrawReasons,
+    BalanceStatus, Currency, ExistenceRequirement, LockIdentifier, LockableCurrency,
+    ReservableCurrency, SignedImbalance, WithdrawReasons,
 };
 use frame_support::{parameter_types, traits::EitherOfDiverse, weights::Weight};
 use frame_system::EnsureRoot;
@@ -16,29 +14,6 @@ use polkadot_runtime_common::prod_or_fast;
 use sp_core::ConstU32;
 use sp_runtime::{DispatchError, DispatchResult, Perbill};
 use static_assertions::const_assert;
-
-pub const fn deposit(items: u32, bytes: u32) -> Balance {
-    items as Balance * 20 * CENTS + (bytes as Balance) * MILLICENTS
-}
-
-parameter_types! {
-    pub const PreimageBaseDeposit: Balance = deposit(2, 64);
-    pub const PreimageByteDeposit: Balance = deposit(0, 1);
-    pub const PreimageHoldReason: RuntimeHoldReason = RuntimeHoldReason::Preimage(pallet_preimage::HoldReason::Preimage);
-}
-
-impl pallet_preimage::Config for Runtime {
-    type WeightInfo = pallet_preimage::weights::SubstrateWeight<Runtime>;
-    type RuntimeEvent = RuntimeEvent;
-    type Currency = Balances;
-    type ManagerOrigin = EnsureRoot<AccountId>;
-    type Consideration = HoldConsideration<
-        AccountId,
-        Balances,
-        PreimageHoldReason,
-        LinearStoragePrice<PreimageBaseDeposit, PreimageByteDeposit, Balance>,
-    >;
-}
 
 parameter_types! {
     pub CouncilMotionDuration: BlockNumber = prod_or_fast!(7 * DAYS, 5 * MINUTES, "VITREUS_MOTION_DURATION");
@@ -62,25 +37,6 @@ impl pallet_collective::Config<CouncilCollective> for Runtime {
     type KillOrigin = EnsureRoot<AccountId>;
     type Consideration = ();
     type MaxProposalWeight = MaxProposalWeight;
-}
-
-parameter_types! {
-    // One storage item; key size is 20+32; value is size 4+4+16+20 bytes = 44 bytes.
-    pub const DepositBase: Balance = deposit(1, 96);
-    // Additional storage item size of 20 bytes.
-    pub const DepositFactor: Balance = deposit(0, 20);
-    pub const MaxSignatories: u32 = 100;
-}
-
-impl pallet_multisig::Config for Runtime {
-    type RuntimeEvent = RuntimeEvent;
-    type RuntimeCall = RuntimeCall;
-    type Currency = Balances;
-    type DepositBase = DepositBase;
-    type DepositFactor = DepositFactor;
-    type MaxSignatories = MaxSignatories;
-    type WeightInfo = pallet_multisig::weights::SubstrateWeight<Runtime>;
-    type BlockNumberProvider = System;
 }
 
 parameter_types! {
