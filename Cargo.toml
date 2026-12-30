@@ -41,7 +41,7 @@ vitreus-service = { workspace = true, default-features = true }
 substrate-build-script-utils = { workspace = true, default-features = true }
 
 [features]
-default = ["with-rocksdb-weights", "rocksdb", "sql", "txpool"]
+default = ["with-rocksdb-weights", "rocksdb", "sql", "txpool", "rpc-binary-search-estimate"]
 
 # Configure the native runtimes to use.
 mainnet-native = [
