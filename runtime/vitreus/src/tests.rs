@@ -1482,7 +1482,7 @@ mod offences {
     use frame_support::assert_ok;
     use pallet_reputation::ReputationRecord;
     use parachains_slashing::HandleReports;
-    use polkadot_primitives::{slashing::DisputesTimeSlot, DisputeOffenceKind};
+    use polkadot_primitives::{slashing::DisputesTimeSlot, CandidateHash, DisputeOffenceKind};
     use sp_consensus_beefy::{
         ecdsa_crypto, known_payloads, Commitment, DoubleVotingProof, Payload, VoteMessage,
     };
@@ -2140,6 +2140,7 @@ mod xcm_tests {
 #[cfg(feature = "testnet-runtime")]
 mod launchpad_free_trades {
     use super::*;
+    use vitreus_runtime_common::QuotePrice;
 
     fn one_call_energy() -> Balance {
         <EnergyFee as CustomFee<
