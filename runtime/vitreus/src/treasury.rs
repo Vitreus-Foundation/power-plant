@@ -43,7 +43,6 @@ parameter_types! {
     pub const Burn: Permill = Permill::from_percent(0);
     pub const TreasuryPalletId: PalletId = PalletId(*b"py/trsry");
     pub const PayoutSpendPeriod: BlockNumber = 30 * DAYS;
-    pub const DataDepositPerByte: Balance = 100 * PICO_VTRS;
     pub const MaxApprovals: u32 = 100;
     pub const RootSpendOriginMaxAmount: Balance = Balance::MAX;
     pub const CouncilSpendOriginMaxAmount: Balance = 500_000 * UNITS;
@@ -181,6 +180,7 @@ parameter_types! {
     pub const BountyDepositBase: Balance = 10 * NANO_VTRS;
     pub BountyDepositPayoutDelay: BlockNumber = prod_or_fast!(8 * DAYS, 6 * MINUTES, "VITREUS_BOUNTY_DELAY");
     pub BountyUpdatePeriod: BlockNumber = prod_or_fast!(90 * DAYS, 40 * MINUTES, "VITREUS_BOUNTY_UPDATE_PERIOD");
+    pub const DataDepositPerByte: Balance = 100 * PICO_VTRS;
     pub const MaximumReasonLength: u32 = 16384;
     pub const CuratorDepositMultiplier: Permill = Permill::from_percent(50);
     pub const CuratorDepositMin: Balance = 100 * NANO_VTRS;

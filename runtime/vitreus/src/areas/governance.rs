@@ -2,7 +2,7 @@ use crate::{
     AccountId, Balance, Balances, BlockNumber, BlockWeights, Council, DemocracyExtension,
     MoreThanHalfCouncil, OriginCaller, Preimage, Runtime, RuntimeCall, RuntimeEvent,
     RuntimeHoldReason, RuntimeOrigin, Scheduler, System, TechnicalCommittee, Treasury, CENTS, DAYS,
-    HOURS, MILLICENTS, MILLI_VTRS, MINUTES, MONTHS, UNITS,
+    HOURS, MILLICENTS, MINUTES, MONTHS, UNITS,
 };
 
 use frame_support::traits::fungible::HoldConsideration;
@@ -10,11 +10,11 @@ use frame_support::traits::{
     BalanceStatus, Currency, ExistenceRequirement, LinearStoragePrice, LockIdentifier,
     LockableCurrency, ReservableCurrency, SignedImbalance, WithdrawReasons,
 };
-use frame_support::{parameter_types, traits::EitherOfDiverse, weights::Weight, PalletId};
+use frame_support::{parameter_types, traits::EitherOfDiverse, weights::Weight};
 use frame_system::EnsureRoot;
 use polkadot_runtime_common::prod_or_fast;
 use sp_core::ConstU32;
-use sp_runtime::{DispatchError, DispatchResult, Perbill, Permill};
+use sp_runtime::{DispatchError, DispatchResult, Perbill};
 use static_assertions::const_assert;
 
 pub const fn deposit(items: u32, bytes: u32) -> Balance {
@@ -22,7 +22,6 @@ pub const fn deposit(items: u32, bytes: u32) -> Balance {
 }
 
 parameter_types! {
-    pub const PreimageMaxSize: u32 = 4096 * 1024;
     pub const PreimageBaseDeposit: Balance = deposit(2, 64);
     pub const PreimageByteDeposit: Balance = deposit(0, 1);
     pub const PreimageHoldReason: RuntimeHoldReason = RuntimeHoldReason::Preimage(pallet_preimage::HoldReason::Preimage);
@@ -158,18 +157,6 @@ impl pallet_membership::Config<pallet_membership::Instance1> for Runtime {
     type MembershipChanged = TechnicalCommittee;
     type MaxMembers = TechnicalMaxMembers;
     type WeightInfo = pallet_membership::weights::SubstrateWeight<Runtime>;
-}
-
-parameter_types! {
-    pub const ProposalBond: Permill = Permill::from_percent(5);
-    pub const ProposalBondMinimum: Balance = 10 * MILLI_VTRS;
-    pub const ProposalBondMaximum: Balance = 10 * UNITS;
-    pub const MaxAuthorities: u32 = 100_000;
-    pub const MaxKeys: u32 = 10_000;
-    pub const MaxPeerInHeartbeats: u32 = 10_000;
-    pub const MaxPeerDataEncodingSize: u32 = 1_000;
-    pub const LiquidityPalletId: PalletId = PalletId(*b"liquidty");
-    pub const LiquidityReservesPalletId: PalletId = PalletId(*b"liqresrv");
 }
 
 parameter_types! {
