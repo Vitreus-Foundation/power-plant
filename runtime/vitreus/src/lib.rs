@@ -58,7 +58,7 @@ use sp_runtime::{
     generic, impl_opaque_keys,
     traits::{
         BlakeTwo256, Block as BlockT, DispatchInfoOf, ExtrinsicCall, Get, IdentifyAccount,
-        IdentityLookup, NumberFor, OpaqueKeys, UniqueSaturatedInto, Verify,
+        IdentityLookup, NumberFor, OpaqueKeys, Verify,
     },
     transaction_validity::{TransactionPriority, TransactionSource, TransactionValidity},
     ApplyExtrinsicResult, FixedI128, FixedPointNumber, FixedU128, FixedU64, Perbill, Percent,
@@ -104,8 +104,8 @@ use pallet_transaction_payment::{FeeDetails, InclusionFee};
 // Frontier
 use fp_account::EthereumSignature;
 use fp_rpc::TransactionStatus;
-use pallet_ethereum::{Call::transact, Transaction as EthereumTransaction};
-use pallet_evm::{Account as EVMAccount, AddressMapping, FeeCalculator, GasWeightMapping, Runner};
+use pallet_ethereum::{Call::transact, Transaction as EthereumTransaction, TransactionAction};
+use pallet_evm::{Account as EVMAccount, AddressMapping, FeeCalculator, Runner};
 use pallet_nfts::PalletFeatures;
 use sp_consensus_beefy::{
     ecdsa_crypto::AuthorityId as BeefyId,
@@ -2297,54 +2297,28 @@ impl_runtime_apis! {
             let validate = true;
             let evm_config = config.as_ref().unwrap_or(<Runtime as pallet_evm::Config>::config());
 
-            let mut estimated_transaction_len = data.len() +
-                20 + // to
-                20 + // from
-                32 + // value
-                32 + // gas_limit
-                32 + // nonce
-                1 + // TransactionAction
-                8 + // chain id
-                65; // signature
-
-            if max_fee_per_gas.is_some() {
-                estimated_transaction_len += 32;
-            }
-            if max_priority_fee_per_gas.is_some() {
-                estimated_transaction_len += 32;
-            }
-            if access_list.is_some() {
-                estimated_transaction_len += access_list.encoded_size();
-            }
-            if authorization_list.is_some() {
-                estimated_transaction_len += authorization_list.encoded_size();
-            }
-
             let gas_limit = gas_limit.min(u64::MAX.into()).low_u64();
-            let without_base_extrinsic_weight = true;
-
-            let (weight_limit, proof_size_base_cost) =
-                match <Runtime as pallet_evm::Config>::GasWeightMapping::gas_to_weight(
-                    gas_limit,
-                    without_base_extrinsic_weight
-                ) {
-                    weight_limit if weight_limit.proof_size() > 0 => {
-                        (Some(weight_limit), Some(estimated_transaction_len as u64))
-                    }
-                    _ => (None, None),
-                };
+            let access_list = access_list.unwrap_or_default();
+            let authorization_list = authorization_list.unwrap_or_default();
+            let (weight_limit, proof_size_base_cost) = evm::estimated_transaction_weight(
+                TransactionAction::Call(to),
+                data.clone(),
+                gas_limit,
+                access_list.clone(),
+                authorization_list.clone(),
+            );
 
             <Runtime as pallet_evm::Config>::Runner::call(
                 from,
                 to,
                 data,
                 value,
-                gas_limit.unique_saturated_into(),
+                gas_limit,
                 max_fee_per_gas,
                 max_priority_fee_per_gas,
                 nonce,
-                access_list.unwrap_or_default(),
-                authorization_list.unwrap_or_default(),
+                access_list,
+                authorization_list,
                 is_transactional,
                 validate,
                 weight_limit,
@@ -2377,56 +2351,27 @@ impl_runtime_apis! {
             let validate = true;
             let evm_config = config.as_ref().unwrap_or(<Runtime as pallet_evm::Config>::config());
 
-            let mut estimated_transaction_len = data.len() +
-                20 + // from
-                32 + // value
-                32 + // gas_limit
-                32 + // nonce
-                1 + // TransactionAction
-                8 + // chain id
-                65; // signature
-
-            if max_fee_per_gas.is_some() {
-                estimated_transaction_len += 32;
-            }
-            if max_priority_fee_per_gas.is_some() {
-                estimated_transaction_len += 32;
-            }
-            if access_list.is_some() {
-                estimated_transaction_len += access_list.encoded_size();
-            }
-            if authorization_list.is_some() {
-                estimated_transaction_len += authorization_list.encoded_size();
-            }
-
-            let gas_limit = if gas_limit > U256::from(u64::MAX) {
-                u64::MAX
-            } else {
-                gas_limit.low_u64()
-            };
-            let without_base_extrinsic_weight = true;
-
-            let (weight_limit, proof_size_base_cost) =
-                match <Runtime as pallet_evm::Config>::GasWeightMapping::gas_to_weight(
-                    gas_limit,
-                    without_base_extrinsic_weight
-                ) {
-                    weight_limit if weight_limit.proof_size() > 0 => {
-                        (Some(weight_limit), Some(estimated_transaction_len as u64))
-                    }
-                    _ => (None, None),
-                };
+            let gas_limit = gas_limit.min(u64::MAX.into()).low_u64();
+            let access_list = access_list.unwrap_or_default();
+            let authorization_list = authorization_list.unwrap_or_default();
+            let (weight_limit, proof_size_base_cost) = evm::estimated_transaction_weight(
+                TransactionAction::Create,
+                data.clone(),
+                gas_limit,
+                access_list.clone(),
+                authorization_list.clone(),
+            );
 
             <Runtime as pallet_evm::Config>::Runner::create(
                 from,
                 data,
                 value,
-                gas_limit.unique_saturated_into(),
+                gas_limit,
                 max_fee_per_gas,
                 max_priority_fee_per_gas,
                 nonce,
-                access_list.unwrap_or_default(),
-                authorization_list.unwrap_or_default(),
+                access_list,
+                authorization_list,
                 is_transactional,
                 validate,
                 weight_limit,
