@@ -1,11 +1,11 @@
 use crate::{
-    evm::{self, DefaultElasticity},
-    genesis_config_presets, mmr, opaque, xcm_config, AccountId, Babe, Balance, Balances, Beefy,
-    Block, BlockNumber, CollectionId, DemocracyExtension, DynamicEnergy, EnergyBroker, EnergyFee,
-    EnergyGeneration, EpochDuration, Ethereum, Executive, GetConstantEnergyFee, Grandpa, Hash,
-    Historical, Index, InherentDataExt, ItemId, Mmr, MmrLeaf, NativeOrAssetId, Nfts, OriginCaller,
-    Runtime, RuntimeCall, RuntimeEvent, RuntimeGenesisConfig, System, TransactionPayment,
-    UncheckedExtrinsic, XcmPallet, BABE_GENESIS_EPOCH_CONFIG, LNRG, VERSION, VNRG,
+    evm, genesis_config_presets, mmr, opaque, xcm_config, AccountId, Babe, Balance, Balances,
+    Beefy, Block, BlockNumber, CollectionId, DemocracyExtension, DynamicEnergy, EnergyBroker,
+    EnergyFee, EnergyGeneration, EpochDuration, Ethereum, Executive, GetConstantEnergyFee, Grandpa,
+    Hash, Historical, Index, InherentDataExt, ItemId, Mmr, MmrLeaf, NativeOrAssetId, Nfts,
+    OriginCaller, Runtime, RuntimeCall, RuntimeEvent, RuntimeGenesisConfig, System,
+    TransactionPayment, UncheckedExtrinsic, XcmPallet, BABE_GENESIS_EPOCH_CONFIG, LNRG, VERSION,
+    VNRG,
 };
 use energy_fee_runtime_api::CallRequest;
 use fp_rpc::TransactionStatus;
@@ -863,7 +863,7 @@ impl_runtime_apis! {
         }
 
         fn elasticity() -> Option<Permill> {
-            Some(DefaultElasticity::get())
+            Some(evm::DefaultElasticity::get())
         }
 
         fn gas_limit_multiplier_support() {}
