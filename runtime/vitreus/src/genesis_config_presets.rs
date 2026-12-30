@@ -5,9 +5,9 @@
 //! [`DEV_RUNTIME_PRESET`] by default.
 
 use crate::{
-    areas::TreasuryPalletId,
     evm::{asset_precompile_address, non_ethereum_fixed_precompiles, REVERT_CODE},
     opaque::SessionKeys,
+    treasury::TreasuryPalletId,
     vnrg, vtrs, AccountId, AssetsConfig, BabeConfig, Balance, BalancesConfig, ConfigurationConfig,
     CouncilConfig, DynamicEnergyConfig, EVMChainIdConfig, EVMConfig, EnergyBroker,
     EnergyBrokerConfig, EnergyGenerationConfig, ImOnlineId, NacManagingConfig, PrivilegesConfig,
