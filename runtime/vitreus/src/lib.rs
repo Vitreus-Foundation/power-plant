@@ -145,6 +145,7 @@ mod energy;
 mod evm;
 pub mod genesis_config_presets;
 pub mod migrations;
+mod treasury;
 mod weights;
 mod xcm_config;
 
