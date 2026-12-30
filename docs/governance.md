@@ -8,11 +8,11 @@ A referendum that passes runs its call as Root, and the `sudo` key gives the sam
 
 ## How a motion works
 
-A member of the council or the committee proposes a call with `council.propose` or `technicalCommittee.propose`, and the other members vote on it. The motion passes when the votes for it reach its `threshold`. When the voting period ends, the members who haven't voted count as votes for the motion if the prime member voted for it, and as votes against it otherwise.
+A member of the council or the committee proposes a call with `council.propose` or `technicalCommittee.propose`, and the other members vote on it. Once the votes for the motion reach its `threshold`, any account can close it with `council.close` or `technicalCommittee.close`, and this runs the call. A motion can also be closed after its voting period ends. Then the members who haven't voted count as votes for it if the prime member voted for it, and as votes against it otherwise.
 
 The Members column in the tables below shows what share of all members has to vote for a motion. Set the motion's `threshold` to at least that many votes. If it is lower, the motion can pass without enough votes for its call, and the call fails.
 
-An approved treasury spend is not paid automatically. Any account can call `payout` of the same treasury to send the funds to the recipient. After 30 days the approval expires.
+An approved treasury spend is not paid automatically. Any account can call `payout` of the same treasury to send the funds to the recipient. By default, the approval expires after 30 days.
 
 ## Council
 
@@ -41,7 +41,7 @@ The council can also send XCM messages to parachains with `xcmPallet.send`. Any 
 | --- | --- | --- |
 | Spend up to 1,000,000 VTRS, or VNRG worth as much, from the committee's treasury in one motion | ≥ 2/3 | `technicalCommitteeTreasury.spend` |
 | Cancel a spend from the committee's treasury | > 1/2 | `technicalCommitteeTreasury.voidSpend` |
-| Veto a referendum that the council proposed, before its voting starts. The proposal can't come back for 7 days, and a member can veto it only once | Any one | `democracy.vetoExternal` |
+| Veto a referendum that the council proposed, before its voting starts. This also blocks `externalPropose` of the same proposal for 7 days | Any one | `democracy.vetoExternal` inside `technicalCommittee.execute` |
 | Start the vote on a council proposal right away, with a voting period of at least 3 hours. The proposal has to come from `externalProposeMajority` or `externalProposeDefault` | ≥ 2/3 | `democracy.fastTrack` |
 | Start the vote on such a council proposal with a voting period shorter than 3 hours | All | `democracy.fastTrack` |
 | Cancel a public proposal. Its deposits go to the treasury | All | `democracy.cancelProposal` |
