@@ -25,6 +25,12 @@ use pallet_evm::{EnsureAccountId20, IdentityAddressMapping};
 use sp_core::U256;
 use sp_runtime::Permill;
 
+#[cfg(feature = "mainnet-runtime")]
+use {
+    frame_support::traits::Get, pallet_evm::EnsureAllowedCreateAddress, sp_core::H160,
+    sp_std::vec::Vec,
+};
+
 parameter_types! {
     pub DefaultElasticity: Permill = Permill::from_parts(1_000_000);
 }
@@ -46,6 +52,11 @@ parameter_types! {
         );
 }
 
+#[cfg(feature = "mainnet-runtime")]
+parameter_types! {
+    pub ContractDeployers: Vec<H160> = crate::dynamic_params::evm::ContractDeployers::get().into();
+}
+
 impl pallet_evm::Config for Runtime {
     type AccountProvider = pallet_evm::FrameSystemAccountProvider<Self>;
     type FeeCalculator = FixedFeeCalculator;
@@ -53,8 +64,12 @@ impl pallet_evm::Config for Runtime {
     type WeightPerGas = WeightPerGas;
     type BlockHashMapping = pallet_ethereum::EthereumBlockHashMapping<Self>;
     type CallOrigin = EnsureAccountId20;
+    #[cfg(feature = "mainnet-runtime")]
+    type CreateOriginFilter = EnsureAllowedCreateAddress<ContractDeployers>;
+    #[cfg(feature = "testnet-runtime")]
     type CreateOriginFilter = ();
-    type CreateInnerOriginFilter = ();
+    // Checks the signer of the transaction, not the contract that creates another one.
+    type CreateInnerOriginFilter = Self::CreateOriginFilter;
     type WithdrawOrigin = EnsureAccountId20;
     type AddressMapping = IdentityAddressMapping;
     type Currency = CurrencyAdapter<EnergyAsset>;

@@ -110,7 +110,9 @@ mod energy_fee {
     use pallet_evm::OnChargeEVMTransaction;
     use pallet_transaction_payment::{ChargeTransactionPayment, OnChargeTransaction};
     use sp_runtime::{
-        traits::DispatchTransaction, transaction_validity::InvalidTransaction, Perquintill,
+        traits::DispatchTransaction,
+        transaction_validity::{InvalidTransaction, TransactionValidityError},
+        Perquintill,
     };
     use vitreus_runtime_common::QuotePriceIntoEnergy;
 
@@ -133,6 +135,39 @@ mod energy_fee {
         Balances::set_balance(&broker, ExistentialDeposit::get());
         NativeAndAssets::set_balance(NativeOrAssetId::WithId(VNRG::get()), &broker, vnrg);
         pallet_dynamic_energy::ExchangeRate::<Runtime>::put(FixedU128::from_u32(1));
+    }
+
+    fn legacy_transaction(action: TransactionAction) -> TransactionV3 {
+        TransactionV3::Legacy(LegacyTransaction {
+            nonce: Default::default(),
+            gas_price: 1.into(),
+            gas_limit: 100_000.into(),
+            action,
+            value: Default::default(),
+            input: Default::default(),
+            signature: mock_signature(),
+        })
+    }
+
+    fn transact_call(transaction: &TransactionV3) -> RuntimeCall {
+        RuntimeCall::Ethereum(pallet_ethereum::Call::new_call_variant_transact(transaction.clone()))
+    }
+
+    /// Checks `transaction` from alith as the transaction pool does.
+    fn validate_in_pool(transaction: &TransactionV3) -> Result<(), TransactionValidityError> {
+        let call = transact_call(transaction);
+        let dispatch_info = call.get_dispatch_info();
+        call.validate_self_contained(&H160::from(alith().0), &dispatch_info, 0)
+            .expect("Ethereum transactions are self-contained")
+            .map(|_| ())
+    }
+
+    /// Checks `transaction` from alith as a block does before it runs the transaction.
+    fn validate_in_block(transaction: &TransactionV3) -> Result<(), TransactionValidityError> {
+        let call = transact_call(transaction);
+        let dispatch_info = call.get_dispatch_info();
+        call.pre_dispatch_self_contained(&H160::from(alith().0), &dispatch_info, 0)
+            .expect("Ethereum transactions are self-contained")
     }
 
     #[test]
@@ -184,18 +219,8 @@ mod energy_fee {
                 "the EVM fee must be quotable in VTRS",
             );
 
-            let sample_tx = TransactionV3::Legacy(LegacyTransaction {
-                nonce: Default::default(),
-                gas_price: 1.into(),
-                gas_limit: 100_000.into(),
-                action: TransactionAction::Call(Default::default()),
-                value: Default::default(),
-                input: Default::default(),
-                signature: mock_signature(),
-            });
-
-            let ethereum_call = pallet_ethereum::Call::new_call_variant_transact(sample_tx);
-            let runtime_call = RuntimeCall::Ethereum(ethereum_call);
+            let runtime_call =
+                transact_call(&legacy_transaction(TransactionAction::Call(H160::zero())));
             let dispatch_info = runtime_call.get_dispatch_info();
             let len = 0_usize;
 
@@ -275,19 +300,61 @@ mod energy_fee {
                 }],
                 signature: eip1559.signature.clone(),
             };
-            let validate = |transaction| {
-                let call = RuntimeCall::Ethereum(pallet_ethereum::Call::new_call_variant_transact(
-                    transaction,
-                ));
-                let dispatch_info = call.get_dispatch_info();
-                call.validate_self_contained(&H160::from(alith().0), &dispatch_info, 0)
+            let eip1559 = TransactionV3::EIP1559(eip1559);
+            let eip7702 = TransactionV3::EIP7702(eip7702);
+
+            assert_eq!(validate_in_pool(&eip1559), Ok(()));
+            assert_eq!(validate_in_block(&eip1559), Ok(()));
+
+            let call_error = Err(InvalidTransaction::Call.into());
+            assert_eq!(validate_in_pool(&eip7702), call_error);
+            assert_eq!(validate_in_block(&eip7702), call_error);
+        })
+    }
+
+    #[test]
+    fn ethereum_transaction_is_invalid_with_nac_level_zero() {
+        new_test_ext().execute_with(|| {
+            let transaction = legacy_transaction(TransactionAction::Call(H160::zero()));
+            let set_nac_level = |level| {
+                NacManaging::update_nft(RuntimeOrigin::root(), Some(level), alith())
+                    .expect("Expected to update the NAC level");
             };
 
-            assert!(matches!(validate(TransactionV3::EIP1559(eip1559)), Some(Ok(..))));
-            assert_eq!(
-                validate(TransactionV3::EIP7702(eip7702)),
-                Some(Err(InvalidTransaction::Call.into()))
-            );
+            set_nac_level(0);
+            let access_error = Err(InvalidTransaction::Custom(u8::MAX).into());
+            assert_eq!(validate_in_pool(&transaction), access_error);
+            assert_eq!(validate_in_block(&transaction), access_error);
+
+            set_nac_level(1);
+            assert_eq!(validate_in_pool(&transaction), Ok(()));
+            assert_eq!(validate_in_block(&transaction), Ok(()));
+        })
+    }
+
+    #[cfg(feature = "mainnet-runtime")]
+    #[test]
+    fn contract_creation_is_invalid_unless_sender_is_deployer() {
+        use dynamic_params::evm::{ContractDeployers, Parameters::ContractDeployers as Parameter};
+
+        new_test_ext().execute_with(|| {
+            let creation = legacy_transaction(TransactionAction::Create);
+            let call = legacy_transaction(TransactionAction::Call(H160::zero()));
+
+            let creation_error = Err(InvalidTransaction::Custom(u8::MAX - 1).into());
+            assert_eq!(validate_in_pool(&creation), creation_error);
+            assert_eq!(validate_in_block(&creation), creation_error);
+            assert_eq!(validate_in_pool(&call), Ok(()));
+            assert_eq!(validate_in_block(&call), Ok(()));
+
+            let deployers = BoundedVec::truncate_from(vec![H160::from(alith().0)]);
+            Parameters::set_parameter(
+                RuntimeOrigin::root(),
+                RuntimeParameters::Evm(Parameter(ContractDeployers, Some(deployers))),
+            )
+            .expect("Expected to set the contract deployers");
+            assert_eq!(validate_in_pool(&creation), Ok(()));
+            assert_eq!(validate_in_block(&creation), Ok(()));
         })
     }
 

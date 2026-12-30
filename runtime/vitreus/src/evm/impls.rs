@@ -12,7 +12,8 @@ use frame_support::{
     weights::Weight,
 };
 use pallet_energy_fee::{CallFee, CustomFee};
-use pallet_evm::{AddressMapping, FeeCalculator};
+use pallet_ethereum::{Transaction, TransactionAction};
+use pallet_evm::{AddressMapping, EnsureCreateOrigin, Error, FeeCalculator};
 use parity_scale_codec::{Decode, Encode};
 use sp_core::{crypto::ByteArray, H160, U256};
 use sp_runtime::{
@@ -73,6 +74,55 @@ const CALL_ACCESS_LEVEL: u8 = 1;
 // user doesn't have NAC to dispatch transaction
 const ACCESS_RESTRICTED: u8 = u8::MAX;
 
+// The sender can't create contracts.
+const CREATION_RESTRICTED: u8 = u8::MAX - 1;
+
+/// Runs the runtime's own checks of an Ethereum transaction from `sender`, which `pallet-ethereum`
+/// doesn't do.
+fn validate_ethereum_call(
+    call: &RuntimeCall,
+    sender: &H160,
+    dispatch_info: &DispatchInfoOf<RuntimeCall>,
+) -> Result<(), TransactionValidityError> {
+    if let RuntimeCall::Ethereum(pallet_ethereum::Call::transact { transaction }) = call {
+        let action = match transaction {
+            Transaction::Legacy(transaction) => transaction.action,
+            Transaction::EIP2930(transaction) => transaction.action,
+            Transaction::EIP1559(transaction) => transaction.action,
+            // The EVM runs Cancun, which has no EIP-7702, so the authorizations of such a
+            // transaction would be ignored.
+            Transaction::EIP7702(_) => return Err(InvalidTransaction::Call.into()),
+        };
+
+        // The EVM applies `CreateOriginFilter` only when it runs the transaction, and a rejected
+        // sender pays no fee. Checking it here keeps such transactions out of blocks.
+        if action == TransactionAction::Create {
+            <Runtime as pallet_evm::Config>::CreateOriginFilter::check_create_origin(sender)
+                .map_err(|_: Error<Runtime>| InvalidTransaction::Custom(CREATION_RESTRICTED))?;
+        }
+    }
+
+    let account_id = <Runtime as pallet_evm::Config>::AddressMapping::into_account_id(*sender);
+
+    if let CallFee::EVM(amount) = EnergyFee::dispatch_info_to_fee(call, Some(dispatch_info), None) {
+        let (_, fee_vtrs_amount) = EnergyFee::calculate_fee_parts(&account_id, amount)
+            .ok_or(InvalidTransaction::Payment)?;
+
+        let vtrs_balance =
+            Balances::reducible_balance(&account_id, Preservation::Protect, Fortitude::Polite);
+
+        if fee_vtrs_amount > vtrs_balance {
+            return Err(InvalidTransaction::Payment.into());
+        }
+    }
+
+    if !NacManaging::user_has_access(account_id, CALL_ACCESS_LEVEL) {
+        return Err(InvalidTransaction::Custom(ACCESS_RESTRICTED).into());
+    }
+
+    Ok(())
+}
+
 impl fp_self_contained::SelfContainedCall for RuntimeCall {
     type SignedInfo = H160;
 
@@ -98,44 +148,9 @@ impl fp_self_contained::SelfContainedCall for RuntimeCall {
     ) -> Option<TransactionValidity> {
         match self {
             RuntimeCall::Ethereum(call) => {
-                // The EVM runs Cancun, which has no EIP-7702, so the authorizations of such a
-                // transaction would be ignored.
-                if matches!(
-                    call,
-                    pallet_ethereum::Call::transact {
-                        transaction: pallet_ethereum::Transaction::EIP7702(_)
-                    }
-                ) {
-                    return Some(Err(InvalidTransaction::Call.into()));
+                if let Err(error) = validate_ethereum_call(self, info, dispatch_info) {
+                    return Some(Err(error));
                 }
-
-                let account_id =
-                    <Runtime as pallet_evm::Config>::AddressMapping::into_account_id(*info);
-
-                if let CallFee::EVM(amount) =
-                    EnergyFee::dispatch_info_to_fee(self, Some(dispatch_info), None)
-                {
-                    let (_, fee_vtrs_amount) =
-                        if let Some(parts) = EnergyFee::calculate_fee_parts(&account_id, amount) {
-                            parts
-                        } else {
-                            return Some(Err(InvalidTransaction::Payment.into()));
-                        };
-
-                    let vtrs_balance = Balances::reducible_balance(
-                        &account_id,
-                        Preservation::Protect,
-                        Fortitude::Polite,
-                    );
-
-                    if fee_vtrs_amount > vtrs_balance {
-                        return Some(Err(InvalidTransaction::Payment.into()));
-                    }
-                }
-
-                if !NacManaging::user_has_access(account_id, CALL_ACCESS_LEVEL) {
-                    return Some(Err(InvalidTransaction::Custom(ACCESS_RESTRICTED).into()));
-                };
 
                 call.validate_self_contained(info, dispatch_info, len)
             },
@@ -143,6 +158,8 @@ impl fp_self_contained::SelfContainedCall for RuntimeCall {
         }
     }
 
+    // The default implementation calls `validate_self_contained`, which accepts nonces above the
+    // sender's current one and doesn't count the transaction towards the block's weight and length.
     fn pre_dispatch_self_contained(
         &self,
         info: &Self::SignedInfo,
@@ -151,6 +168,10 @@ impl fp_self_contained::SelfContainedCall for RuntimeCall {
     ) -> Option<Result<(), TransactionValidityError>> {
         match self {
             RuntimeCall::Ethereum(call) => {
+                if let Err(error) = validate_ethereum_call(self, info, dispatch_info) {
+                    return Some(Err(error));
+                }
+
                 call.pre_dispatch_self_contained(info, dispatch_info, len)
             },
             _ => None,

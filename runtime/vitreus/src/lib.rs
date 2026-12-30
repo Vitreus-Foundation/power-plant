@@ -84,12 +84,13 @@ use frame_support::{
     traits::{
         fungible::ItemOf,
         fungibles::{Balanced, Credit},
-        AsEnsureOriginWithArg, ConstU128, ConstU32, ConstU64, ConstU8, ConstUint, Hooks,
-        KeyOwnerProofSystem,
+        AsEnsureOriginWithArg, ConstU128, ConstU32, ConstU64, ConstU8, ConstUint,
+        EnsureOriginWithArg, Hooks, KeyOwnerProofSystem,
     },
     weights::{
         constants::WEIGHT_REF_TIME_PER_MILLIS, ConstantMultiplier, Weight, WeightMeter, WeightToFee,
     },
+    BoundedVec,
 };
 use frame_system::{EnsureRoot, EnsureSignedBy};
 use pallet_energy_broker::FixedPathAssetConverter;
@@ -585,6 +586,14 @@ pub mod dynamic_params {
         #[codec(index = 2)]
         pub static FeeRecyclingScalingFactor: Permill = Permill::from_percent(2);
     }
+
+    #[dynamic_pallet_params]
+    #[codec(index = 1)]
+    pub mod evm {
+        /// The accounts that can create EVM contracts on mainnet.
+        #[codec(index = 0)]
+        pub static ContractDeployers: BoundedVec<H160, ConstU32<32>> = BoundedVec::new();
+    }
 }
 
 #[cfg(feature = "runtime-benchmarks")]
@@ -597,10 +606,38 @@ impl Default for RuntimeParameters {
     }
 }
 
+type RootOrMoreThanHalfTechnicalCommittee = EitherOfDiverse<
+    EnsureRoot<AccountId>,
+    pallet_collective::EnsureProportionMoreThan<AccountId, TechnicalCollective, 1, 2>,
+>;
+
+/// Decides who can set each of the [`dynamic_params`].
+pub struct ParametersAdminOrigin;
+impl EnsureOriginWithArg<RuntimeOrigin, RuntimeParametersKey> for ParametersAdminOrigin {
+    type Success = ();
+
+    fn try_origin(
+        origin: RuntimeOrigin,
+        key: &RuntimeParametersKey,
+    ) -> Result<Self::Success, RuntimeOrigin> {
+        match key {
+            RuntimeParametersKey::Treasury(_) => EnsureRoot::<AccountId>::try_origin(origin, key),
+            RuntimeParametersKey::Evm(dynamic_params::evm::ParametersKey::ContractDeployers(_)) => {
+                RootOrMoreThanHalfTechnicalCommittee::try_origin(origin, key).map(|_| ())
+            },
+        }
+    }
+
+    #[cfg(feature = "runtime-benchmarks")]
+    fn try_successful_origin(_key: &RuntimeParametersKey) -> Result<RuntimeOrigin, ()> {
+        Ok(RuntimeOrigin::root())
+    }
+}
+
 impl pallet_parameters::Config for Runtime {
     type RuntimeEvent = RuntimeEvent;
     type RuntimeParameters = RuntimeParameters;
-    type AdminOrigin = AsEnsureOriginWithArg<EnsureRoot<AccountId>>;
+    type AdminOrigin = ParametersAdminOrigin;
     type WeightInfo = ();
 }
 
