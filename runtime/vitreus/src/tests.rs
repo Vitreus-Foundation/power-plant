@@ -109,6 +109,7 @@ mod energy_fee {
     };
     use pallet_evm::OnChargeEVMTransaction;
     use pallet_transaction_payment::{ChargeTransactionPayment, OnChargeTransaction};
+    use sp_core::U256;
     use sp_runtime::{
         traits::DispatchTransaction, transaction_validity::InvalidTransaction, Perquintill,
     };
@@ -630,6 +631,7 @@ mod energy_fee {
 mod energy_broker {
     use super::*;
     use frame_support::{assert_noop, assert_ok};
+    use vitreus_runtime_common::QuotePrice;
 
     /// Converting `source` into VNRG must be quoted one-to-one and cost no swap fee.
     fn assert_conversion_is_one_to_one_and_without_swap_fee(source: AssetId) {
