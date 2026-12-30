@@ -31,6 +31,7 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 - Fix `pallet-reputation` calculating incorrect points for a new account
 - Fix `pallet-reputation` slashing extra points
 - Fix `eth_getCode` returning no code for the VTRS ERC-20 and other non-Ethereum precompiles
+- Fix `eth_estimateGas` underestimating gas for ERC-20 precompile calls
 
 ## [217] - 2026-12-22
 

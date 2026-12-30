@@ -2,7 +2,7 @@ mod currency;
 mod impls;
 mod precompiles;
 
-pub use impls::TransactionConverter;
+pub use impls::{estimated_transaction_weight, TransactionConverter};
 pub use precompiles::assets::{asset_precompile_address, EvmRevertCode};
 pub use precompiles::{migrations, non_ethereum_fixed_precompiles, REVERT_CODE};
 
