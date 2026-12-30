@@ -3,6 +3,7 @@ use crate::{
     UncheckedExtrinsic,
 };
 use core::marker::PhantomData;
+use ethereum::AuthorizationList;
 use frame_support::{
     traits::{
         fungible::Inspect as _,
@@ -12,14 +13,16 @@ use frame_support::{
     weights::Weight,
 };
 use pallet_energy_fee::{CallFee, CustomFee};
+use pallet_ethereum::{TransactionAction, TransactionData};
 use pallet_evm::{AddressMapping, FeeCalculator};
 use parity_scale_codec::{Decode, Encode};
-use sp_core::{crypto::ByteArray, H160, U256};
+use sp_core::{crypto::ByteArray, H160, H256, U256};
 use sp_runtime::{
     traits::{DispatchInfoOf, Dispatchable, PostDispatchInfoOf},
     transaction_validity::{InvalidTransaction, TransactionValidity, TransactionValidityError},
     ConsensusEngineId,
 };
+use sp_std::vec::Vec;
 
 pub struct FixedFeeCalculator;
 impl FeeCalculator for FixedFeeCalculator {
@@ -40,6 +43,34 @@ impl<F: FindAuthor<u32>> FindAuthor<H160> for FindAuthorTruncated<F> {
         }
         None
     }
+}
+
+/// Returns the weight limit and the base proof size of a call or a contract creation that the
+/// runtime API runs, as `pallet-ethereum` counts them for a transaction in a block.
+pub fn estimated_transaction_weight(
+    action: TransactionAction,
+    input: Vec<u8>,
+    gas_limit: u64,
+    access_list: Vec<(H160, Vec<H256>)>,
+    authorization_list: AuthorizationList,
+) -> (Option<Weight>, Option<u64>) {
+    // The type of the transaction that will be sent is unknown here. An EIP-1559 transaction has
+    // two fee fields where a legacy one has only the gas price, so it is longer, and an estimate
+    // for it is enough for both. The zeros stand for fields whose encoded length doesn't depend on
+    // the value.
+    pallet_ethereum::Pallet::<Runtime>::transaction_weight(&TransactionData {
+        action,
+        input,
+        nonce: U256::zero(),
+        gas_limit: gas_limit.into(),
+        gas_price: None,
+        max_fee_per_gas: Some(U256::zero()),
+        max_priority_fee_per_gas: Some(U256::zero()),
+        value: U256::zero(),
+        chain_id: Some(0),
+        access_list,
+        authorization_list,
+    })
 }
 
 #[derive(Clone)]
