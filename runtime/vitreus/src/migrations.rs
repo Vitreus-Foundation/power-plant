@@ -1,5 +1,6 @@
 use super::*;
 use pallet_balances::WeightInfo as _;
+use precompile_utils::precompile_set::AddressU64;
 
 pub type Permanent = (
     pallet_xcm::migration::MigrateToLatestXcmVersion<Runtime>,
@@ -19,11 +20,29 @@ pub type V0217 = (
     V0217Launchpad,
 );
 
-pub type Unreleased = ();
+pub type Unreleased = (
+    frame_support::migrations::RemoveStorage<
+        EnergyGenerationPalletName,
+        CanceledSlashPayoutStorageName,
+        RuntimeDbWeight,
+    >,
+    frame_support::migrations::RemovePallet<HotfixSufficientsPalletName, RuntimeDbWeight>,
+    assets_evm_revert_code::WriteAssetsEvmRevertCode,
+    // The removed `Sha3FIPS256` precompile.
+    evm::migrations::WriteRevertCodeAt<AddressU64<1024>>,
+    // The `ECRecoverPublicKey` precompile.
+    evm::migrations::WriteRevertCodeAt<AddressU64<1025>>,
+    // The ERC-20 precompile of VTRS.
+    evm::migrations::WriteRevertCodeAt<AddressU64<2048>>,
+);
 
 parameter_types! {
     pub BalanceUnreserveWeight: Weight =
         <Runtime as pallet_balances::Config>::WeightInfo::force_unreserve();
+    pub EnergyGenerationPalletName: &'static str =
+        <EnergyGeneration as frame_support::traits::PalletInfoAccess>::name();
+    pub const CanceledSlashPayoutStorageName: &'static str = "CanceledSlashPayout";
+    pub const HotfixSufficientsPalletName: &'static str = "HotfixSufficients";
 }
 
 #[cfg(feature = "mainnet-runtime")]
@@ -67,6 +86,50 @@ mod launchpad_asset_cursor {
                 pallet_launchpad::NextAssetId::<Runtime>::get().is_none_or(in_launch_range),
                 "The launchpad asset id cursor lies outside the launch token range"
             );
+            Ok(())
+        }
+    }
+}
+
+mod assets_evm_revert_code {
+    use super::*;
+    use crate::evm::{asset_precompile_address, migrations::write_revert_code};
+    use frame_support::traits::OnRuntimeUpgrade;
+
+    /// Gives the assets that existed before [`EvmRevertCode`] the revert code it writes at a new
+    /// asset's ERC-20 precompile address.
+    ///
+    /// [`EvmRevertCode`]: crate::evm::EvmRevertCode
+    pub struct WriteAssetsEvmRevertCode;
+    impl OnRuntimeUpgrade for WriteAssetsEvmRevertCode {
+        fn on_runtime_upgrade() -> Weight {
+            let db = <Runtime as frame_system::Config>::DbWeight::get();
+            let mut weight = Weight::zero();
+
+            for id in pallet_assets::Asset::<Runtime>::iter_keys() {
+                weight.saturating_accrue(db.reads(1));
+                let Some(address) = asset_precompile_address(id) else {
+                    continue;
+                };
+                weight.saturating_accrue(write_revert_code(address));
+            }
+
+            weight
+        }
+
+        #[cfg(feature = "try-runtime")]
+        fn post_upgrade(_state: Vec<u8>) -> Result<(), sp_runtime::TryRuntimeError> {
+            use crate::evm::REVERT_CODE;
+            use pallet_evm::AccountCodes;
+
+            for id in pallet_assets::Asset::<Runtime>::iter_keys() {
+                if let Some(address) = asset_precompile_address(id) {
+                    frame_support::ensure!(
+                        AccountCodes::<Runtime>::get(address) == REVERT_CODE,
+                        "An asset's ERC-20 precompile address holds no revert code"
+                    );
+                }
+            }
             Ok(())
         }
     }

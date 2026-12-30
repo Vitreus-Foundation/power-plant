@@ -20,9 +20,9 @@ serde = { workspace = true }
 libm = { workspace = true }
 
 [dev-dependencies]
-sp-core = { workspace = true }
 sp-io = { workspace = true }
 frame-benchmarking = { workspace = true }
+rstest = { workspace = true }
 
 [features]
 default = ["std"]
@@ -33,7 +33,6 @@ std = [
     "parity-scale-codec/std",
     "scale-info/std",
     "serde/std",
-    "sp-core/std",
     "sp-io/std",
     "sp-runtime/std",
     "sp-std/std",

@@ -127,6 +127,7 @@ paste = "1.0"
 primitive-types = { version = "0.13.1", default-features = false }
 pyroscope = { version = "0.5.3", default-features = false }
 pyroscope_pprofrs = { version = "0.2", default-features = false }
+rstest = { version = "0.29.1", default-features = false }
 rustc-hex = { version = "2.1.0", default-features = false }
 scale-info = { version = "2.3", default-features = false, features = [
     "derive",
@@ -136,13 +137,12 @@ serde = { version = "1.0", default-features = false, features = [
     "derive",
     "alloc",
 ] }
-serde_json = "1.0"
+serde_json = { version = "1.0", default-features = false }
 static_assertions = "1.1.0"
 sha3 = { version = "0.10", default-features = false }
 smallvec = { version = "1.11.0", default-features = false }
 tempfile = { version = "3.2" }
 thiserror = { version = "1.0.31", default-features = false }
-rand = { version = "0.8", default-features = false }
 chrono = { version = "0.4.38", default-features = false }
 
 # Polkadot
@@ -220,7 +220,6 @@ sp-blockchain = { git = "https://github.com/paritytech/polkadot-sdk", branch = "
 sp-consensus = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 sp-consensus-babe = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 sp-consensus-beefy = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
-sp-consensus-grandpa = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 sp-core = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 sp-genesis-builder = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 sp-inherents = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
@@ -271,11 +270,11 @@ pallet-multisig =  { git = "https://github.com/paritytech/polkadot-sdk", branch 
 pallet-nfts = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 pallet-nfts-runtime-api = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 pallet-offences = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
+pallet-parameters = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 pallet-preimage = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 pallet-proxy = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 pallet-scheduler = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 pallet-session = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false, features = ["historical"] }
-pallet-staking-reward-curve = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 pallet-sudo = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 pallet-timestamp = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
 pallet-transaction-payment = { git = "https://github.com/paritytech/polkadot-sdk", branch = "stable2512", default-features = false }
@@ -323,10 +322,10 @@ pallet-evm = { git = "https://github.com/Vitreus-Foundation/frontier", branch = 
 pallet-evm-chain-id = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
 pallet-evm-precompile-modexp = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
 pallet-evm-precompile-simple = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
-pallet-hotfix-sufficients = { git = "https://github.com/Vitreus-Foundation/frontier", branch = "stable2512", default-features = false }
 
 # Moonbeam
-pallet-evm-precompile-balances-erc20 = { path = "precompiles/balances-erc20", default-features = false }
+pallet-evm-precompile-balances-erc20 = { path = "vendor/pallet-evm-precompile-balances-erc20", default-features = false }
+pallet-evm-precompileset-assets-erc20 = { path = "vendor/pallet-evm-precompileset-assets-erc20", default-features = false }
 
 # Vitreus pallets
 pallet-claiming = { path = "pallets/claiming", default-features = false }

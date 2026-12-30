@@ -135,7 +135,6 @@ pub(crate) mod mock;
 mod tests;
 
 pub(crate) mod asset;
-pub mod inflation;
 pub mod migrations;
 pub mod slashing;
 pub mod weights;
@@ -144,7 +143,7 @@ mod pallet;
 
 use frame_support::{
     defensive,
-    traits::{fungible, tokens::fungibles::Debt, Defensive, DefensiveSaturating, Get},
+    traits::{fungible, Defensive, DefensiveSaturating, Get},
     BoundedVec, CloneNoBound, EqNoBound, PartialEqNoBound, RuntimeDebugNoBound,
 };
 use pallet_reputation::Reputation;
@@ -179,21 +178,20 @@ macro_rules! log {
     };
 }
 
-/// Counter for the number of "reward" points earned by a given validator.
-pub type RewardPoint = u32;
-
 /// The balance type of this pallet.
 pub type StakeOf<T> = <T as Config>::StakeBalance;
 
 /// The energy type of this pallet.
-pub type EnergyOf<T> = <T as pallet_assets::Config>::Balance;
+pub type EnergyOf<T> = <<T as Config>::EnergyAsset as fungible::Inspect<
+    <T as frame_system::Config>::AccountId,
+>>::Balance;
 
 /// Negative imbalance of stake.
 pub type StakeNegativeImbalanceOf<T> =
     fungible::Credit<<T as frame_system::Config>::AccountId, <T as Config>::StakeCurrency>;
 /// The energy `Debt`.
 pub type EnergyDebtOf<T> =
-    Debt<<T as frame_system::Config>::AccountId, pallet_assets::pallet::Pallet<T>>;
+    fungible::Debt<<T as frame_system::Config>::AccountId, <T as Config>::EnergyAsset>;
 
 type AccountIdLookupOf<T> = <<T as frame_system::Config>::Lookup as StaticLookup>::Source;
 
@@ -218,23 +216,6 @@ pub struct ActiveEraInfo {
     /// Start can be none if start hasn't been set for the era yet,
     /// Start is set on the first on_finalize of the era to guarantee usage of `Time`.
     start: Option<u64>,
-}
-
-/// Reward points of an era. Used to split era total payout between validators.
-///
-/// This points will be used to reward validators and their respective cooperators.
-#[derive(PartialEq, Encode, Decode, RuntimeDebug, TypeInfo)]
-pub struct EraRewardPoints<AccountId: Ord> {
-    /// Total number of points. Equals the sum of reward points for each validator.
-    pub total: RewardPoint,
-    /// The reward points earned by a given validator.
-    pub individual: BTreeMap<AccountId, RewardPoint>,
-}
-
-impl<AccountId: Ord> Default for EraRewardPoints<AccountId> {
-    fn default() -> Self {
-        EraRewardPoints { total: Default::default(), individual: BTreeMap::new() }
-    }
 }
 
 /// A destination account for payment.

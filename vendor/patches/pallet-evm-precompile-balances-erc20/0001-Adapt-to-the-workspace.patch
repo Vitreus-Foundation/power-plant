@@ -1,0 +1,70 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Alexander Pastushenka <a.pastushenka@gmail.com>
+Date: Tue, 22 Dec 2026 13:53:44 +0400
+Subject: [PATCH] Adapt to the workspace
+
+The copy sets Moonkit's authors instead of inheriting ours, and drops
+slices, which its code doesn't use and our lock doesn't have.
+
+The std feature reaches every dependency, as zepter requires in CI.
+The tests need insecure_zero_ed, because the mock sets an existential
+deposit of 0.
+
+Clippy is off, as cargo does for any git dependency, because CI lints
+workspace members with --deny warnings and upstream code isn't ours to
+fix.
+---
+ Cargo.toml | 15 +++++++++++++--
+ 1 file changed, 13 insertions(+), 2 deletions(-)
+
+diff --git a/Cargo.toml b/Cargo.toml
+index 56ae57cee33aebd1d8dfac22263eab0d5165c3b3..60589da67710b2ce8bf9e0412c4a9f635d773036 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -1,6 +1,6 @@
+ [package]
+ name = "pallet-evm-precompile-balances-erc20"
+-authors = { workspace = true }
++authors = ["Moonsong-Labs"]
+ description = "A Precompile to expose a Balances pallet through an ERC20-compliant interface."
+ edition = "2021"
+ version = "0.1.0"
+@@ -9,7 +9,6 @@ version = "0.1.0"
+ log = { workspace = true }
+ num_enum = { workspace = true }
+ paste = { workspace = true }
+-slices = { workspace = true }
+ 
+ # Moonbeam
+ precompile-utils = { workspace = true }
+@@ -39,6 +38,7 @@ sha3 = { workspace = true }
+ # Moonbeam
+ precompile-utils = { workspace = true, features = [ "std", "testing" ] }
+ 
++pallet-balances = { workspace = true, features = [ "insecure_zero_ed" ] }
+ pallet-timestamp = { workspace = true, features = [ "std" ] }
+ scale-info = { workspace = true, features = [ "derive" ] }
+ sp-runtime = { workspace = true, features = [ "std" ] }
+@@ -49,11 +49,22 @@ std = [
+ 	"fp-evm/std",
+ 	"frame-support/std",
+ 	"frame-system/std",
++	"libsecp256k1/std",
++	"log/std",
++	"num_enum/std",
+ 	"pallet-balances/std",
+ 	"pallet-evm/std",
++	"pallet-timestamp/std",
+ 	"parity-scale-codec/std",
+ 	"precompile-utils/std",
++	"scale-info/std",
++	"serde/std",
++	"sha3/std",
+ 	"sp-core/std",
+ 	"sp-io/std",
++	"sp-runtime/std",
+ 	"sp-std/std",
+ ]
++
++[lints.clippy]
++all = "allow"

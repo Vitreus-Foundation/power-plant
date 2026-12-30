@@ -1,8 +1,7 @@
 [package]
 name = "pallet-evm-precompile-balances-erc20"
-description = "A Precompile to expose a Balances pallet through an ERC20-compliant interface."
 authors = ["Moonsong-Labs"]
-repository = "Moonsong-Labs/moonkit"
+description = "A Precompile to expose a Balances pallet through an ERC20-compliant interface."
 edition = "2021"
 version = "0.1.0"
 
@@ -30,15 +29,16 @@ fp-evm = { workspace = true }
 pallet-evm = { workspace = true, features = [ "forbid-evm-reentrancy" ] }
 
 [dev-dependencies]
+derive_more = { workspace = true }
 hex-literal = { workspace = true }
-libsecp256k1 = { workspace = true, default-features = true }
+libsecp256k1 = { workspace = true, features = [ "hmac" ] }
 serde = { workspace = true }
 sha3 = { workspace = true }
 
 # Moonbeam
 precompile-utils = { workspace = true, features = [ "std", "testing" ] }
 
-pallet-balances = { workspace = true, features = ["insecure_zero_ed"] }
+pallet-balances = { workspace = true, features = [ "insecure_zero_ed" ] }
 pallet-timestamp = { workspace = true, features = [ "std" ] }
 scale-info = { workspace = true, features = [ "derive" ] }
 sp-runtime = { workspace = true, features = [ "std" ] }

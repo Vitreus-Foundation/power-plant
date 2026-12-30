@@ -1,30 +1,24 @@
 //! Test utilities
 
-#![allow(unused_imports)]
-
 use crate::{self as pallet_energy_generation, *};
 use frame_support::weights::Weight;
 use frame_support::{
     assert_ok, derive_impl, ord_parameter_types, parameter_types,
-    storage::{types::ValueQuery, StorageValue},
+    storage::types::ValueQuery,
     traits::{
-        AsEnsureOriginWithArg, ConstU128, ConstU32, ConstU64, Currency, EitherOfDiverse,
+        fungible::ItemOf, AsEnsureOriginWithArg, ConstU32, ConstU64, Currency, EitherOfDiverse,
         FindAuthor, Get, Hooks, Imbalance, OnUnbalanced, OneSessionHandler,
     },
     weights::constants::RocksDbWeight,
     Twox64Concat,
 };
 use frame_system::{EnsureRoot, EnsureSigned, EnsureSignedBy};
-use pallet_reputation::{
-    ReputationPoint, ReputationRecord, ReputationTier, RANKS_PER_TIER, REPUTATION_POINTS_PER_BLOCK,
-};
+use pallet_reputation::{ReputationInterface, ReputationPoint, ReputationRecord, ReputationTier};
 use parity_scale_codec::Compact;
-use sp_core::H256;
 use sp_runtime::{
-    curve::PiecewiseLinear,
-    testing::{Header, TestSignature, UintAuthorityId},
-    traits::{Dispatchable, IdentifyAccount, IdentityLookup, Verify, Zero},
-    BuildStorage, FixedPointNumber, FixedU64, MultiSignature, Percent,
+    testing::UintAuthorityId,
+    traits::{IdentityLookup, Zero},
+    BuildStorage, FixedPointNumber, FixedU64,
 };
 use sp_staking::offence::{OffenceDetails, OnOffenceHandler};
 use sp_std::vec;
@@ -206,37 +200,12 @@ impl pallet_timestamp::Config for Test {
     type MinimumPeriod = ConstU64<5>;
 }
 
-pallet_staking_reward_curve::build! {
-    const I_NPOS: PiecewiseLinear<'static> = curve!(
-        min_inflation: 0_025_000,
-        max_inflation: 0_100_000,
-        ideal_stake: 0_500_000,
-        falloff: 0_050_000,
-        max_piece_count: 40,
-        test_precision: 0_005_000,
-    );
-}
-
 parameter_types! {
     pub const BondingDuration: EraIndex = 3;
-    pub const RewardCurve: &'static PiecewiseLinear<'static> = &I_NPOS;
-    pub const OffendingValidatorsThreshold: Perbill = Perbill::from_percent(75);
 }
 
 parameter_types! {
-    pub static RewardRemainderUnbalanced: u128 = 0;
     pub static SlashUnbalanced: u128 = 0;
-}
-
-pub struct RewardRemainderMock;
-
-impl OnUnbalanced<StakeNegativeImbalanceOf<Test>> for RewardRemainderMock {
-    fn on_nonzero_unbalanced(amount: StakeNegativeImbalanceOf<Test>) {
-        RewardRemainderUnbalanced::mutate(|v| {
-            *v += amount.peek();
-        });
-        drop(amount);
-    }
 }
 
 pub struct SlashMock;
@@ -252,13 +221,11 @@ impl OnUnbalanced<StakeNegativeImbalanceOf<Test>> for SlashMock {
 
 parameter_types! {
     pub const VNRG: AssetId = 1;
-    pub static BatterySlotCapacity: EnergyOf<Test> = EnergyOf::<Test>::from(100_000_000_000u128);
     pub static MaxCooperations: u32 = 16;
     pub static HistoryDepth: u32 = 80;
     pub static MaxUnlockingChunks: u32 = 32;
     pub static RewardOnUnbalanceWasCalled: bool = false;
     pub static LedgerSlashPerEra: (StakeOf<Test>, BTreeMap<EraIndex, StakeOf<Test>>) = (Zero::zero(), BTreeMap::new());
-    pub static MaxWinners: u32 = 100;
     pub static ValidatorReputationTier: ReputationTier = ReputationTier::Vanguard(1);
     pub static CollaborativeValidatorReputationTier: ReputationTier = ReputationTier::Trailblazer(1);
 }
@@ -351,17 +318,15 @@ impl vitreus_runtime_common::EraEnergyRateCalculator<u128> for MockEraEnergyRate
 
 impl pallet_energy_generation::Config for Test {
     type AdminOrigin = EnsureOneOrRoot;
-    type BatterySlotCapacity = BatterySlotCapacity;
     type BenchmarkingConfig = TestBenchmarkingConfig;
     type BondingDuration = BondingDuration;
     type CollaborativeValidatorReputationTier = CollaborativeValidatorReputationTier;
-    type EnergyAssetId = VNRG;
+    type EnergyAsset = ItemOf<Assets, VNRG, AccountId>;
     type EraEnergyRateCalculator = MockEraEnergyRateCalculator;
     type HistoryDepth = HistoryDepth;
     type MaxCooperations = MaxCooperations;
     type MaxCooperatorRewardedPerValidator = ConstU32<64>;
     type MaxUnlockingChunks = MaxUnlockingChunks;
-    type NextNewSession = Session;
     type EventListeners = EventListenerMock;
     type SessionChangeListeners = MockSessionChangeListener;
     type DisablingStrategy =
@@ -369,9 +334,9 @@ impl pallet_energy_generation::Config for Test {
     type ValidatorExposureMultiplier = MockValidatorExposureMultiplier;
     type CooperatorExposureMultiplier = MockCooperatorExposureMultiplier;
     type Reward = MockReward;
-    type RewardRemainder = RewardRemainderMock;
     type RuntimeHoldReason = RuntimeHoldReason;
     type SessionInterface = Self;
+    type ReputationInterface = ReputationPallet;
     type SessionsPerEra = SessionsPerEra;
     type Slash = SlashMock;
     type SlashDeferDuration = SlashDeferDuration;
@@ -864,12 +829,21 @@ pub(crate) fn reputation_per_era() -> u64 {
     reputation_per_sessions(SessionsPerEra::get() as u64)
 }
 
+/// Add the reputation points to each validator, creating its record if it has none.
+pub(crate) fn reward_by_ids(
+    validators_points: impl IntoIterator<Item = (AccountId, ReputationPoint)>,
+) {
+    for (validator, points) in validators_points {
+        ReputationPallet::increase_creating(&validator, points);
+    }
+}
+
 pub(crate) fn reward_all_elected() {
     let rewards = <Test as Config>::SessionInterface::validators()
         .into_iter()
         .map(|v| (v, 1.into()));
 
-    <Pallet<Test>>::reward_by_ids(rewards)
+    reward_by_ids(rewards)
 }
 
 pub(crate) fn validator_controllers() -> Vec<AccountId> {
@@ -942,26 +916,6 @@ pub(crate) fn make_all_reward_payment(era: EraIndex) {
         let ledger = <Ledger<Test>>::get(validator_controller).unwrap();
         assert_ok!(PowerPlant::payout_stakers(RuntimeOrigin::signed(1337), ledger.stash, era));
     }
-}
-
-#[macro_export]
-macro_rules! assert_session_era {
-    ($session:expr, $era:expr) => {
-        assert_eq!(
-            Session::current_index(),
-            $session,
-            "wrong session {} != {}",
-            Session::current_index(),
-            $session,
-        );
-        assert_eq!(
-            Staking::current_era().unwrap(),
-            $era,
-            "wrong current era {} != {}",
-            Staking::current_era().unwrap(),
-            $era,
-        );
-    };
 }
 
 pub(crate) fn staking_events() -> Vec<crate::Event<Test>> {

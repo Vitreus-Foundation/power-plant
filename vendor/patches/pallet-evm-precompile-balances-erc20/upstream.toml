@@ -1,0 +1,3 @@
+repository = "https://github.com/Moonsong-Labs/moonkit"
+commit = "10db159f3c623d3ba03a12db21239b9dc160e07a"
+path = "precompiles/balances-erc20"

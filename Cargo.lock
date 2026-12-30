@@ -1344,21 +1344,12 @@ dependencies = [
 name = "chain-spec"
 version = "2.0.1"
 dependencies = [
- "hex-literal",
  "polkadot-primitives",
- "polkadot-runtime-parachains",
- "rand 0.8.8",
  "sc-chain-spec",
  "sc-client-api",
  "sc-service",
  "sc-sync-state-rpc",
  "serde",
- "serde_json",
- "sp-consensus-babe",
- "sp-consensus-beefy",
- "sp-consensus-grandpa",
- "sp-core",
- "sp-runtime",
  "vitreus-power-plant-runtime",
 ]
 
@@ -7870,7 +7861,6 @@ dependencies = [
  "pallet-balances",
  "pallet-reputation",
  "pallet-session",
- "pallet-staking-reward-curve",
  "pallet-timestamp",
  "parity-scale-codec",
  "rand_chacha 0.2.2",
@@ -7948,6 +7938,7 @@ dependencies = [
 name = "pallet-evm-precompile-balances-erc20"
 version = "0.1.0"
 dependencies = [
+ "derive_more 0.99.18",
  "fp-evm",
  "frame-support",
  "frame-system",
@@ -7987,6 +7978,30 @@ dependencies = [
  "fp-evm",
  "ripemd",
  "sp-io",
+]
+
+[[package]]
+name = "pallet-evm-precompileset-assets-erc20"
+version = "0.1.0"
+dependencies = [
+ "fp-evm",
+ "frame-support",
+ "frame-system",
+ "hex-literal",
+ "libsecp256k1",
+ "pallet-assets",
+ "pallet-balances",
+ "pallet-evm",
+ "pallet-timestamp",
+ "parity-scale-codec",
+ "paste",
+ "precompile-utils",
+ "scale-info",
+ "sha3",
+ "sp-core",
+ "sp-io",
+ "sp-runtime",
+ "sp-std",
 ]
 
 [[package]]
@@ -8042,21 +8057,6 @@ dependencies = [
  "sp-runtime",
  "sp-session",
  "sp-staking",
-]
-
-[[package]]
-name = "pallet-hotfix-sufficients"
-version = "1.0.0"
-source = "git+https://github.com/Vitreus-Foundation/frontier?branch=stable2512#2b12e2aaa7ced711bf4e562f38217e95303104f0"
-dependencies = [
- "frame-benchmarking",
- "frame-support",
- "frame-system",
- "pallet-evm",
- "parity-scale-codec",
- "scale-info",
- "sp-core",
- "sp-runtime",
 ]
 
 [[package]]
@@ -8442,7 +8442,6 @@ dependencies = [
  "pallet-nfts",
  "pallet-reputation",
  "pallet-session",
- "pallet-staking-reward-curve",
  "pallet-timestamp",
  "pallet-vesting",
  "parity-scale-codec",
@@ -8524,9 +8523,9 @@ dependencies = [
  "frame-system",
  "libm",
  "parity-scale-codec",
+ "rstest",
  "scale-info",
  "serde",
- "sp-core",
  "sp-io",
  "sp-runtime",
  "sp-std",
@@ -8709,17 +8708,6 @@ dependencies = [
  "staging-xcm",
  "staging-xcm-builder",
  "staging-xcm-executor",
-]
-
-[[package]]
-name = "pallet-staking-reward-curve"
-version = "12.0.0"
-source = "git+https://github.com/paritytech/polkadot-sdk?branch=stable2512#e1f0f7a3eabaf4bbfcdb6bf8de98de799bd192b8"
-dependencies = [
- "proc-macro-crate 3.5.0",
- "proc-macro2",
- "quote",
- "syn 2.0.119",
 ]
 
 [[package]]
@@ -11494,6 +11482,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2b15c43186be67a4fd63bee50d0303afffcef381492ebe2c5d87f324e1b8815c"
 
 [[package]]
+name = "relative-path"
+version = "1.9.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ba39f3699c378cd8970968dcbff9c43159ea4cfbd88d43c00b22f2ef10a435d2"
+
+[[package]]
 name = "reqwest"
 version = "0.11.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -11759,6 +11753,32 @@ dependencies = [
  "libc",
  "rtoolbox",
  "windows-sys 0.48.0",
+]
+
+[[package]]
+name = "rstest"
+version = "0.29.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ddccc32d6bd1be19116efd2c550447d9bfc8f1751afa298ca10b97cf843dbcc7"
+dependencies = [
+ "rstest_macros",
+]
+
+[[package]]
+name = "rstest_macros"
+version = "0.29.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "25018259fbc1cbcb0d01b5b3bc2296c1bbe2e20d0e72efe81dde11e860b7e3b4"
+dependencies = [
+ "cfg-if",
+ "glob",
+ "proc-macro2",
+ "quote",
+ "regex",
+ "relative-path",
+ "rustc_version",
+ "syn 3.0.10",
+ "unicode-ident",
 ]
 
 [[package]]
@@ -16444,9 +16464,9 @@ dependencies = [
  "pallet-evm-precompile-balances-erc20",
  "pallet-evm-precompile-modexp",
  "pallet-evm-precompile-simple",
+ "pallet-evm-precompileset-assets-erc20",
  "pallet-faucet",
  "pallet-grandpa",
- "pallet-hotfix-sufficients",
  "pallet-identity",
  "pallet-im-online",
  "pallet-launch-treasury",
@@ -16459,6 +16479,7 @@ dependencies = [
  "pallet-nfts",
  "pallet-nfts-runtime-api",
  "pallet-offences",
+ "pallet-parameters",
  "pallet-preimage",
  "pallet-privileges",
  "pallet-proxy",
@@ -16466,7 +16487,6 @@ dependencies = [
  "pallet-scheduler",
  "pallet-session",
  "pallet-simple-vesting",
- "pallet-staking-reward-curve",
  "pallet-sudo",
  "pallet-timestamp",
  "pallet-transaction-payment",
@@ -16484,6 +16504,7 @@ dependencies = [
  "precompile-utils",
  "primitive-types",
  "scale-info",
+ "serde_json",
  "sp-api",
  "sp-authority-discovery",
  "sp-block-builder",

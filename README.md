@@ -92,6 +92,8 @@ In `e2e-tests`, run `npm ci` once, then `npm test`.
 
 ## Documentation
 
+- [Governance](docs/governance.md): what the council, the technical committee and VTRS holders can do
+
 Browse the pallets and docs of the live runtimes in subxt-explorer:
 
 - [Mainnet](https://paritytech.github.io/subxt-explorer/#/?config=url_wss%3A%2F%2Frpc-mainnet.vtrs.io)

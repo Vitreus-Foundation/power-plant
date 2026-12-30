@@ -1,11 +1,13 @@
 use crate::{
-    mock::*, Error, Event, Reputation, ReputationPoint, ReputationRecord, ReputationTier,
-    RANKS_PER_TIER, REPUTATION_POINTS_PER_BLOCK,
+    mock::*, AccountReputation, Error, Event, Reputation, ReputationInterface, ReputationPoint,
+    ReputationRecord, ReputationTier, RANKS_PER_TIER, REPUTATION_POINTS_PER_BLOCK,
 };
 use frame_support::{assert_noop, assert_ok};
+use rstest::rstest;
+use ReputationTier::*;
 
 #[test]
-fn can_set_points_forcefuly() {
+fn force_set_points_sets_record() {
     new_test_ext().execute_with(|| {
         let block_number = 27;
         System::set_block_number(block_number);
@@ -14,7 +16,7 @@ fn can_set_points_forcefuly() {
         let account = user();
         assert_ok!(ReputationPallet::force_set_points(RuntimeOrigin::root(), account, points));
         assert_eq!(
-            ReputationPallet::reputation(account),
+            AccountReputation::<Test>::get(account),
             Some(ReputationRecord { reputation: points.into(), updated: block_number })
         );
         System::assert_last_event(Event::ReputationSetForcibly { account, points }.into());
@@ -22,7 +24,7 @@ fn can_set_points_forcefuly() {
 }
 
 #[test]
-fn can_increase_points() {
+fn increase_points_adds_to_existing_record() {
     new_test_ext().execute_with(|| {
         System::set_block_number(1);
         ReputationPallet::update_points_for_time();
@@ -48,14 +50,42 @@ fn can_increase_points() {
 
         let new_points = *points + (block_number - 1) * *REPUTATION_POINTS_PER_BLOCK;
         assert_eq!(
-            ReputationPallet::reputation(account),
+            AccountReputation::<Test>::get(account),
             Some(ReputationRecord { reputation: new_points.into(), updated: block_number })
         );
     });
 }
 
 #[test]
-fn can_slash() {
+fn increase_creating_creates_record_at_current_block() {
+    new_test_ext().execute_with(|| {
+        let created = 10;
+        System::set_block_number(created);
+        let points = 42.into();
+        let account = user();
+        assert_eq!(AccountReputation::<Test>::get(account), None);
+
+        ReputationPallet::increase_creating(&account, points);
+
+        assert_eq!(
+            AccountReputation::<Test>::get(account),
+            Some(ReputationRecord { reputation: points.into(), updated: created })
+        );
+
+        let block_number = 27;
+        System::set_block_number(block_number);
+        ReputationPallet::update_points_for_time();
+
+        let new_points = *points + (block_number - created) * *REPUTATION_POINTS_PER_BLOCK;
+        assert_eq!(
+            AccountReputation::<Test>::get(account),
+            Some(ReputationRecord { reputation: new_points.into(), updated: block_number })
+        );
+    });
+}
+
+#[test]
+fn slash_takes_points_from_existing_record() {
     new_test_ext().execute_with(|| {
         System::set_block_number(1);
         ReputationPallet::update_points_for_time();
@@ -81,7 +111,7 @@ fn can_slash() {
 
         let new_points = (block_number - 1) * *REPUTATION_POINTS_PER_BLOCK - *points;
         assert_eq!(
-            ReputationPallet::reputation(account),
+            AccountReputation::<Test>::get(account),
             Some(ReputationRecord { reputation: new_points.into(), updated: block_number })
         );
         System::assert_last_event(Event::ReputationSlashed { account, points }.into());
@@ -89,13 +119,43 @@ fn can_slash() {
 }
 
 #[test]
-fn can_update_points_for_account() {
+fn slash_keeps_points_for_time_since_last_update() {
+    new_test_ext().execute_with(|| {
+        let updated = 10;
+        System::set_block_number(updated);
+        let account = user();
+        let points = 100;
+        assert_ok!(ReputationPallet::force_set_points(
+            RuntimeOrigin::root(),
+            account,
+            points.into()
+        ));
+
+        let block_number = 50;
+        System::set_block_number(block_number);
+        // Larger than the stored points, so a slash taken before the points for time gives
+        // another result.
+        let slashed = 500.into();
+        assert_ok!(ReputationPallet::slash(RuntimeOrigin::root(), account, slashed));
+
+        let new_points =
+            points + (block_number - updated) * *REPUTATION_POINTS_PER_BLOCK - *slashed;
+        assert_eq!(
+            AccountReputation::<Test>::get(account),
+            Some(ReputationRecord { reputation: new_points.into(), updated: block_number })
+        );
+        System::assert_last_event(Event::ReputationSlashed { account, points: slashed }.into());
+    });
+}
+
+#[test]
+fn update_points_adds_points_for_time() {
     new_test_ext().execute_with(|| {
         System::set_block_number(1);
         ReputationPallet::update_points_for_time();
         let account = user();
 
-        assert_eq!(ReputationPallet::reputation(account), None);
+        assert_eq!(AccountReputation::<Test>::get(account), None);
 
         // update the account points to insert it into the store
         assert_ok!(ReputationPallet::update_points(RuntimeOrigin::signed(account), account));
@@ -108,7 +168,7 @@ fn can_update_points_for_account() {
 
         let new_points = (block_number - 1) * *REPUTATION_POINTS_PER_BLOCK;
         assert_eq!(
-            ReputationPallet::reputation(account),
+            AccountReputation::<Test>::get(account),
             Some(ReputationRecord { reputation: new_points.into(), updated: block_number })
         );
         System::assert_last_event(
@@ -117,102 +177,67 @@ fn can_update_points_for_account() {
     });
 }
 
-#[test]
-fn tier_correct() {
-    use ReputationTier::*;
-
+// Points don't come from `tier`: it inverts the mapping under test, so errors would cancel out.
+#[rstest]
+#[case(ReputationPoint::new(0), None)]
+#[case(below(rank(1)), None)]
+#[case(rank(1), Some(Vanguard(1)))]
+#[case(below(rank(2)), Some(Vanguard(1)))]
+#[case(rank(2), Some(Vanguard(2)))]
+#[case(below(rank(3)), Some(Vanguard(2)))]
+#[case(rank(3), Some(Vanguard(3)))]
+#[case(below(rank(4)), Some(Vanguard(3)))]
+#[case(rank(4), Some(Trailblazer(1)))]
+#[case(below(rank(5)), Some(Trailblazer(1)))]
+#[case(rank(5), Some(Trailblazer(2)))]
+#[case(below(rank(6)), Some(Trailblazer(2)))]
+#[case(rank(6), Some(Trailblazer(3)))]
+#[case(below(rank(7)), Some(Trailblazer(3)))]
+#[case(rank(7), Some(Ultramodern(1)))]
+#[case(below(rank(8)), Some(Ultramodern(1)))]
+#[case(rank(8), Some(Ultramodern(2)))]
+#[case(below(rank(9)), Some(Ultramodern(2)))]
+#[case(rank(9), Some(Ultramodern(3)))]
+#[case(ReputationPoint::new(u64::MAX), Some(Ultramodern(u8::MAX - RANKS_PER_TIER * 2)))]
+fn tier_matches_rank_of_points(
+    #[case] points: ReputationPoint,
+    #[case] expected: Option<ReputationTier>,
+) {
     let mut reputation = Reputation::default();
-    reputation.update(0.into());
-    assert_eq!(reputation.tier, None);
+    reputation.update(points);
+    assert_eq!(reputation.tier, expected);
+}
 
-    for n in 1..=RANKS_PER_TIER {
-        // Vanguard
-        let mut reputation = Reputation::default();
-        reputation.update(ReputationPoint::from_rank(n));
-        assert_eq!(reputation.tier, Some(Vanguard(n)));
-
-        let mut reputation = Reputation::default();
-        reputation.update((*ReputationPoint::from_rank(n) - 1).into());
-        // 3699032 -> 0
-        if n == 1 {
-            assert_eq!(reputation.tier, None);
-        } else {
-            assert_eq!(reputation.tier, Some(Vanguard(n - 1)));
-        }
-
-        // Trailblazer
-        let mut reputation = Reputation::default();
-        reputation.update(ReputationPoint::from_rank(RANKS_PER_TIER + n));
-        assert_eq!(reputation.tier, Some(Trailblazer(n)));
-
-        let mut reputation = Reputation::default();
-        reputation.update((*ReputationPoint::from_rank(RANKS_PER_TIER + n) - 1).into());
-        if n == 1 {
-            assert_eq!(reputation.tier, Some(Vanguard(RANKS_PER_TIER)));
-        } else {
-            assert_eq!(reputation.tier, Some(Trailblazer(n - 1)));
-        }
-
-        // Ultramodern
-        let mut reputation = Reputation::default();
-        reputation.update(ReputationPoint::from_rank(RANKS_PER_TIER * 2 + n));
-        assert_eq!(reputation.tier, Some(Ultramodern(n)));
-
-        let mut reputation = Reputation::default();
-        reputation.update((*ReputationPoint::from_rank(RANKS_PER_TIER * 2 + n) - 1).into());
-        if n == 1 {
-            assert_eq!(reputation.tier, Some(Trailblazer(RANKS_PER_TIER)));
-        } else {
-            assert_eq!(reputation.tier, Some(Ultramodern(n - 1)));
-        }
-    }
-
-    reputation.update(u64::MAX.into());
-    assert_eq!(reputation.tier, Some(Ultramodern(u8::MAX - RANKS_PER_TIER * 2)));
+#[rstest]
+#[case(Trailblazer(1), tier(Vanguard(3)), Trailblazer(0))]
+#[case(Trailblazer(0), above(tier(Vanguard(2))), Trailblazer(0))]
+#[case(Trailblazer(0), tier(Vanguard(3)), Trailblazer(0))]
+#[case(Trailblazer(0), tier(Trailblazer(1)), Trailblazer(1))]
+#[case(Trailblazer(1), tier(Vanguard(2)), Vanguard(2))]
+#[case(Vanguard(2), tier(Ultramodern(2)), Ultramodern(2))]
+#[case(Ultramodern(2), tier(Ultramodern(1)), Ultramodern(1))]
+#[case(Ultramodern(1), tier(Trailblazer(3)), Ultramodern(0))]
+#[case(Vanguard(2), tier(Vanguard(1)), Vanguard(1))]
+#[case(Trailblazer(0), tier(Vanguard(2)), Vanguard(2))]
+#[case(Trailblazer(0), tier(Vanguard(1)), Vanguard(1))]
+#[case(Ultramodern(0), above(tier(Trailblazer(2))), Ultramodern(0))]
+#[case(Ultramodern(0), tier(Trailblazer(2)), Trailblazer(2))]
+#[case(Ultramodern(0), tier(Trailblazer(1)), Trailblazer(1))]
+#[case(Ultramodern(1), tier(Trailblazer(1)), Trailblazer(1))]
+#[case(Ultramodern(4), tier(Trailblazer(3)), Ultramodern(0))]
+#[case(Ultramodern(0), tier(Vanguard(3)), Vanguard(3))]
+fn falling_points_keep_tier_at_zero_rank(
+    #[case] previous: ReputationTier,
+    #[case] points: ReputationPoint,
+    #[case] expected: ReputationTier,
+) {
+    let mut reputation = Reputation::from(previous);
+    reputation.update(points);
+    assert_eq!(reputation.tier, Some(expected));
 }
 
 #[test]
-fn zero_tiers_work() {
-    use ReputationTier::*;
-    let mut reputation = Reputation::default();
-
-    reputation.update(ReputationPoint::from_rank(4));
-    assert_eq!(reputation.tier, Some(Trailblazer(1)));
-
-    // when it falls, it has 0-rank
-    reputation.update(ReputationPoint::from_rank(3));
-    assert_eq!(reputation.tier, Some(Trailblazer(0)));
-
-    reputation.update((*ReputationPoint::from_rank(2) + 1).into());
-    assert_eq!(reputation.tier, Some(Trailblazer(0)));
-
-    reputation.update(ReputationPoint::from_rank(3));
-    assert_eq!(reputation.tier, Some(Trailblazer(0)));
-
-    reputation.update(ReputationPoint::from_rank(4));
-    assert_eq!(reputation.tier, Some(Trailblazer(1)));
-
-    reputation.update(ReputationPoint::from_rank(2));
-    assert_eq!(reputation.tier, Some(Vanguard(2)));
-
-    reputation.update(ReputationPoint::from_rank(8));
-    assert_eq!(reputation.tier, Some(Ultramodern(2)));
-
-    reputation.update(ReputationPoint::from_rank(7));
-    assert_eq!(reputation.tier, Some(Ultramodern(1)));
-
-    reputation.update(ReputationPoint::from_rank(6));
-    assert_eq!(reputation.tier, Some(Ultramodern(0)));
-
-    // but in case of reputation increase it's not
-    let mut reputation = Reputation::default();
-
-    reputation.update(ReputationPoint::from_rank(3));
-    assert_eq!(reputation.tier, Some(Vanguard(3)));
-}
-
-#[test]
-fn increase_reputation_works() {
+fn reputation_increase_adds_points() {
     let mut reputation = Reputation::default();
     let init_rep = reputation.points;
 
@@ -222,7 +247,7 @@ fn increase_reputation_works() {
 }
 
 #[test]
-fn decrease_reputation_works() {
+fn reputation_decrease_subtracts_points() {
     let mut reputation = Reputation::default();
     reputation.update(1000.into());
     let init_rep = reputation.points;
@@ -233,7 +258,7 @@ fn decrease_reputation_works() {
 }
 
 #[test]
-fn ranks_are_stable() {
+fn from_rank_gives_minimum_points_of_rank() {
     for rank in 1..u8::MAX {
         let points = ReputationPoint::from_rank(rank);
         assert_eq!(rank, points.rank());
@@ -244,4 +269,20 @@ fn ranks_are_stable() {
 
 fn user() -> u64 {
     frame_benchmarking::account("test", 1, 1)
+}
+
+fn rank(rank: u8) -> ReputationPoint {
+    ReputationPoint::from_rank(rank)
+}
+
+fn tier(tier: ReputationTier) -> ReputationPoint {
+    rank(tier.rank())
+}
+
+fn above(points: ReputationPoint) -> ReputationPoint {
+    ReputationPoint::new(*points + 1)
+}
+
+fn below(points: ReputationPoint) -> ReputationPoint {
+    ReputationPoint::new(*points - 1)
 }
