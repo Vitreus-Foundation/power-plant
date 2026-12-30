@@ -1,3 +1,8 @@
+//! The council, the technical committee and democracy.
+//!
+//! `docs/governance.md` lists who can make which call. Update it when an origin, a spending limit
+//! or a period changes, here or in another module.
+
 mod currency;
 mod origins;
 
