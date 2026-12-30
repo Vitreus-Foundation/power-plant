@@ -46,6 +46,7 @@ The council can also send XCM messages to parachains with `xcmPallet.send`. Any 
 | Start the vote on such a council proposal with a voting period shorter than 3 hours | All | `democracy.fastTrack` |
 | Cancel a public proposal. Its deposits go to the treasury | All | `democracy.cancelProposal` |
 | Set the electorate, the amount of VTRS that the turnout of referenda is measured against | ≥ 2/3 | `democracyExtension.setElectorate` |
+| Set the list of accounts that can create EVM contracts | > 1/2 | `parameters.setParameter` |
 
 ## VTRS holders
 
