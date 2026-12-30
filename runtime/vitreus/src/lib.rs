@@ -140,13 +140,12 @@ pub use pallet_sudo::Call as SudoCall;
 pub use parachains_paras::Call as ParasCall;
 pub use paras_sudo_wrapper::Call as ParasSudoWrapperCall;
 
-pub use areas::{CouncilCollective, TechnicalCollective};
 pub use evm::TransactionConverter;
 
-pub mod areas;
 mod energy;
 mod evm;
 pub mod genesis_config_presets;
+mod governance;
 pub mod migrations;
 mod treasury;
 mod weights;
@@ -159,6 +158,7 @@ mod launchpad;
 mod tests;
 
 use evm::DefaultElasticity;
+use governance::{CouncilCollective, TechnicalCollective};
 
 // `#[sp_version::runtime_version]` bakes `spec_name` into the wasm section and accepts only a
 // string literal, so each network has its own literal. The remaining fields are supplied once.
