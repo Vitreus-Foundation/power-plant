@@ -158,7 +158,7 @@ mod launchpad;
 mod tests;
 
 use evm::DefaultElasticity;
-use governance::{CouncilCollective, TechnicalCollective};
+use governance::{CouncilCollective, RootOrCouncilMoreThan, TechnicalCollective};
 
 // `#[sp_version::runtime_version]` bakes `spec_name` into the wasm section and accepts only a
 // string literal, so each network has its own literal. The remaining fields are supplied once.
@@ -226,12 +226,6 @@ impl pallet_assets::BenchmarkHelper<Compact<AssetId>, ()> for AssetsBenchmarkHel
 
     fn create_reserve_id_parameter(_id: u32) {}
 }
-
-/// Origin for council voting
-type MoreThanHalfCouncil = EitherOfDiverse<
-    EnsureRoot<AccountId>,
-    pallet_collective::EnsureProportionMoreThan<AccountId, CouncilCollective, 1, 2>,
->;
 
 /// Opaque types. These are used by the CLI to instantiate machinery that don't need to know
 /// the specifics of the runtime. They can then be made to be agnostic over specific formats
@@ -1010,9 +1004,9 @@ impl pallet_transaction_payment::Config for Runtime {
 impl pallet_asset_rate::Config for Runtime {
     type WeightInfo = pallet_asset_rate::weights::SubstrateWeight<Runtime>;
     type RuntimeEvent = RuntimeEvent;
-    type CreateOrigin = MoreThanHalfCouncil;
-    type RemoveOrigin = MoreThanHalfCouncil;
-    type UpdateOrigin = MoreThanHalfCouncil;
+    type CreateOrigin = RootOrCouncilMoreThan<1, 2>;
+    type RemoveOrigin = RootOrCouncilMoreThan<1, 2>;
+    type UpdateOrigin = RootOrCouncilMoreThan<1, 2>;
     type Currency = Balances;
     type AssetKind = AssetId;
     #[cfg(feature = "runtime-benchmarks")]
@@ -1293,7 +1287,7 @@ parameter_types! {
 }
 
 impl pallet_energy_fee::Config for Runtime {
-    type ManageOrigin = MoreThanHalfCouncil;
+    type ManageOrigin = RootOrCouncilMoreThan<1, 2>;
     type GetConstantFee = GetConstantEnergyFee;
     type CustomFee = EnergyFee;
     type EnergyAsset = EnergyAsset;
@@ -1954,7 +1948,7 @@ impl auctions::Config for Runtime {
     type EndingPeriod = EndingPeriod;
     type SampleLength = SampleLength;
     type Randomness = pallet_babe::RandomnessFromOneEpochAgo<Runtime>;
-    type InitiateOrigin = MoreThanHalfCouncil;
+    type InitiateOrigin = RootOrCouncilMoreThan<1, 2>;
     type WeightInfo = weights::runtime_common_auctions::WeightInfo<Runtime>;
 }
 

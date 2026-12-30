@@ -1,11 +1,14 @@
 mod currency;
+mod origins;
+
+pub use origins::RootOrCouncilMoreThan;
 
 use currency::VotingCurrency;
 
 use crate::{
     deposit, AccountId, Balance, BlockNumber, BlockWeights, Council, DemocracyExtension,
-    MoreThanHalfCouncil, OriginCaller, Preimage, Runtime, RuntimeCall, RuntimeEvent, RuntimeOrigin,
-    Scheduler, TechnicalCommittee, Treasury, DAYS, HOURS, MINUTES, MONTHS, UNITS,
+    OriginCaller, Preimage, Runtime, RuntimeCall, RuntimeEvent, RuntimeOrigin, Scheduler,
+    TechnicalCommittee, Treasury, DAYS, HOURS, MINUTES, MONTHS, UNITS,
 };
 use frame_support::{
     parameter_types,
@@ -107,11 +110,11 @@ impl pallet_collective::Config<TechnicalCollective> for Runtime {
 
 impl pallet_membership::Config<pallet_membership::Instance1> for Runtime {
     type RuntimeEvent = RuntimeEvent;
-    type AddOrigin = MoreThanHalfCouncil;
-    type RemoveOrigin = MoreThanHalfCouncil;
-    type SwapOrigin = MoreThanHalfCouncil;
-    type ResetOrigin = MoreThanHalfCouncil;
-    type PrimeOrigin = MoreThanHalfCouncil;
+    type AddOrigin = RootOrCouncilMoreThan<1, 2>;
+    type RemoveOrigin = RootOrCouncilMoreThan<1, 2>;
+    type SwapOrigin = RootOrCouncilMoreThan<1, 2>;
+    type ResetOrigin = RootOrCouncilMoreThan<1, 2>;
+    type PrimeOrigin = RootOrCouncilMoreThan<1, 2>;
     type MembershipInitialized = TechnicalCommittee;
     type MembershipChanged = TechnicalCommittee;
     type MaxMembers = TechnicalMaxMembers;
