@@ -27,6 +27,7 @@ An approved treasury spend is not paid automatically. Any account can call `payo
 | Propose a referendum that needs a super-majority to be rejected at a low turnout | All | `democracy.externalProposeDefault` |
 | Cancel an ongoing referendum, once for the same proposal | ≥ 2/3 | `democracy.emergencyCancel` |
 | Change the members of the technical committee and its prime member | > 1/2 | all calls of `technicalMembership` except `changeKey` |
+| Remove an identity record or a username | ≥ 3/5 | `identity.killIdentity`, `identity.killUsername` |
 | Cancel a slash that is not applied yet | ≥ 3/4 | `energyGeneration.cancelDeferredSlash` |
 | Set the minimum commission of validators and the reputation points for authoring a block | ≥ 3/4 | `energyGeneration.setMinCommission`, `energyGeneration.setBlockAuthoringReward` |
 | Set the base fee, the fee multiplier of full blocks and the limit on the energy that fees burn in a block | > 1/2 | all calls of `energyFee` |

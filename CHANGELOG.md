@@ -13,6 +13,7 @@ Versions are the runtime's `spec_version`, not [Semantic Versioning](https://sem
 - Add the `RewardFailed` event to `pallet-energy-generation`
 - Add `pallet-parameters` with the fee recycling parameters of `pallet-treasury-extension`
 - Add an ERC-20 precompile for each `pallet-assets` asset except VNRG
+- Add `pallet-identity` for on-chain names, with the identity fields of the People chains
 
 ### Changed
 
